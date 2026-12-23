@@ -30,3 +30,10 @@ for i in range(46):
         g.line([(W * S / 2, y), (W * S / 2 + s * L * .97 * c, y - L * .97 * si + L * .21)], fill=(98, 104, 52, 255), width=3)
 g.line([(W * S / 2, H * S), (W * S / 2, 30 * S)], fill=(92, 78, 44, 255), width=8); im = im.resize((W, H), Image.LANCZOS)
 a = np.array(im); a[..., :3][a[..., 3] < 8] = (58, 82, 36); Image.fromarray(a).save(f'{out}/fern.webp', quality=86)
+
+# 粗い布（麻袋・コート・シーツ共用）。明るさは中間なので色は材質側でつける
+m = 512; yy, xx = np.mgrid[0:m, 0:m]; T = 64; nz2 = lambda s: (lambda a: (a - a.mean()) / a.std())(G(r.normal(size=(m, m)), s, mode='wrap'))
+wx, wy = nz2(9) * 1.1, nz2(9) * 1.1; a, b = np.sin((xx + wx) / m * T * 2 * np.pi), np.sin((yy + wy) / m * T * 2 * np.pi); chk = np.sin((xx + wx) / m * T * np.pi) * np.sin((yy + wy) / m * T * np.pi)
+h = np.where(chk > 0, np.abs(a) ** .6, np.abs(b) ** .6) * (1 + .25 * nz2(3)) + .5 * nz2(22)
+dx, dy = np.roll(h, -1, 1) - np.roll(h, 1, 1), np.roll(h, -1, 0) - np.roll(h, 1, 0); q = np.stack([-dx * .55, dy * .55, np.ones_like(h)], -1); q /= np.linalg.norm(q, axis=-1, keepdims=True); Image.fromarray(((q * .5 + .5) * 255).astype('u1')).save(f'{out}/cloth_n.jpg', quality=86)
+v = np.clip(.62 + .12 * h - .06 + nz2(40) * .07 + nz2(6) * .03, 0, 1); d = np.clip(.35 + nz2(48) * .2 + nz2(7) * .1, 0, 1); Image.fromarray((np.stack([v, d, v * 0 + .85], -1) * 255).astype('u1')).save(f'{out}/cloth.jpg', quality=86)

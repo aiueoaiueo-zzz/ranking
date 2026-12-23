@@ -23,6 +23,6 @@ python3 -m http.server 8000   # http://localhost:8000 を開く（ビルド不�
 - `src/friend.js` 「ともだち」のAI（無関心 → 気づく → 品定め → 手をのばす → 発見 → 追跡）
 - `src/world.js` マップ、当たり判定、経路探索
 - `src/main.js` 進行、操作、演出 / `src/audio.js` 音の合成 / `src/post.js` 映像のにじみ
-- `forest/vendor/` three.js 0.180.0（MIT）
+- `dream/vendor/` three.js 0.180.0（MIT）
 
 画像・音声素材は使っておらず、すべてコードで生成している。

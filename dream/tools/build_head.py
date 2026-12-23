@@ -63,11 +63,25 @@ def put(name, a, t):
     a = np.ascontiguousarray(a, t)
     while len(blob) % 4: blob.append(0)
     meta['acc'][name] = [len(blob), int(a.size), a.dtype.name]; blob.extend(a.tobytes())
+# 花・電話などに使う「お面」: 目を閉じた版と、目を開けた版（眼球つき）
+def mask(P, keep, ball):
+    f = F[(F < 9409).all(1)]; f = f[(((P[f][:, :, 0] / .64) ** 2 + ((P[f][:, :, 1] + .22) / .74) ** 2 < 1) & (P[f][:, :, 2] > -.2)).all(1)]; u = np.unique(f); rm = -np.ones(N, int); rm[u] = np.arange(len(u))
+    v, g = fs.simplify(P[u].astype(np.float32), rm[f].astype(np.int32), keep); _, j = cKDTree(P[:9409]).query(v); inf = np.stack([A[j] * 255, lip[j] * 255, j * 0, j * 0], 1)
+    if ball:
+        for x, y, z, r in eyes: b = trimesh.creation.icosphere(2, r * .97); g = np.vstack([g, b.faces + len(v)]); v = np.vstack([v, b.vertices + (x, y, z)]); inf = np.vstack([inf, np.tile([255, 0, 240, 0], (len(b.vertices), 1))])
+    return v, g, inf
+ms = {'shut': mask(pos + mor['blink'], .84, 0), 'open': mask(pos + mor['wide'] * .8 + mor['jaw'] * .35, .84, 1)}
+# シーツ越しの顔に使う奥行き
+from scipy.interpolate import griddata
+gx, gy = np.meshgrid(np.linspace(-.85, .85, 72), np.linspace(-.95, 1.15, 88)); fr = pos[:11248] + mor['blink'][:11248]; fr = fr[nr[:11248, 2] > -.1]; dep = griddata(fr[:, :2], fr[:, 2], (gx, gy), fill_value=-.5); dep = np.nan_to_num(dep, nan=-.5)
 Q = 1 / 8000; meta['q'] = Q; i16 = lambda a: np.clip(np.round(a / Q), -32767, 32767)
-put('pos', i16(P2), 'i2'); put('idx', F2, 'u2'); put('info', np.stack([A[used] * 255, lip[used] * 255, part[used] * 100, np.zeros(len(used))], 1), 'u1')
+put('pos', i16(P2), 'i2'); put('idx', F2, 'u2'); put('info', np.stack([A[used] * 255, lip[used] * 255, part[used] * 80, np.zeros(len(used))], 1), 'u1')
 for k in M: put('m_' + k, i16(mor[k][used]), 'i2')
 put('lpos', i16(lp), 'i2'); put('lidx', lf, 'u2'); put('linfo', np.stack([la * 255, ll * 255, la * 0, la * 0], 1), 'u1')
-open(f'{out}/head.bin', 'wb').write(blob); json.dump(meta, open(f'{out}/head.json', 'w'))
-print('verts', len(P2), 'tris', len(F2), 'low', len(lp), len(lf), 'KB', len(blob) // 1024, 'eyes', eyes, 'bbox', P2.min(0), P2.max(0))
+for k, (v, g, i) in ms.items(): put(k + 'P', i16(v), 'i2'); put(k + 'I', g, 'u2'); put(k + 'F', i, 'u1')
+meta['depth'] = [72, 88, [round(float(x), 3) for x in dep.ravel()]]
+import base64; meta['data'] = base64.b64encode(bytes(blob)).decode()   # 公開リンクでも配信されるようJSONに含める
+json.dump(meta, open(f'{out}/head.json', 'w'))
+print({k: len(v[1]) for k, v in ms.items()}); print('verts', len(P2), 'tris', len(F2), 'low', len(lp), len(lf), 'KB', len(blob) // 1024, 'eyes', eyes, 'bbox', P2.min(0), P2.max(0))
 
 

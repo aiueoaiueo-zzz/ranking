@@ -13,7 +13,7 @@ def put(name, p, n, u, i):
 for t in ('ps', 'b1'):
     d = json.load(open(f'{tr}/{t}.json')); h = d['box'][1]['y']
     for part, k in (('br', 'bark'), ('lf', 'leaf')): q = d[part]; put(f'{t}_{k}', np.array(q['p']) / h, q['n'], q['u'], q['i'])
-open(f'{out}/env.bin', 'wb').write(blob); json.dump(meta, open(f'{out}/env.json', 'w'))
+import base64; json.dump({'acc': meta, 'data': base64.b64encode(bytes(blob)).decode()}, open(f'{out}/env.json', 'w'))
 for a, b, s in (('lib/assets/bark/pine_color_1k.jpg', 'pine.jpg', 512), ('lib/assets/bark/oak_color_1k.jpg', 'oak.jpg', 1024), ('lib/assets/bark/oak_normal_1k.jpg', 'oak_n.jpg', 1024), ('app/public/dirt_color.jpg', 'dirt.jpg', 1024), ('app/public/dirt_normal.jpg', 'dirt_n.jpg', 1024), ('app/public/grass.jpg', 'grass.jpg', 1024)): Image.open(f'{src}/{a}').convert('RGB').resize((s, s), Image.LANCZOS).save(f'{out}/{b}', quality=82)
 def bleed(im):
     a = np.array(im.convert('RGBA')); m = a[..., 3] > 40; a[..., :3][~m] = a[..., :3][m].mean(0); return Image.fromarray(a)

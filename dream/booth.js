@@ -1,0 +1,31 @@
+import * as THREE from 'three';
+import { A, Build, tri, eyeMat } from './assets.js';
+import { FIELDS, height, WATER, pathDist, rng, block, weight } from './land.js';
+import { snd } from './sound.js';
+// 水びたしの平原: 鳴りつづける公衆電話。受話器を取る人は、もう中にいる。
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export class Booths {
+  constructor(scene, low, mSkin) {
+    const [cx, cz] = FIELDS[2].at, r = rng(33), fr = new Build(), W = .5, H = 2.35, F = 0xb9c4b4; fr.box(1.3, .5, 1.3, 0, -.14, 0, 0x83857f); for (const a of [-1, 1]) for (const b of [-1, 1]) fr.box(.07, H, .07, a * W, .1 + H / 2, b * W, F); for (const y of [.14, .95, 2.42]) for (const s of [-1, 1]) { fr.box(1.02, y > 2 ? .09 : .05, .05, 0, y, s * W, F); fr.box(.05, y > 2 ? .09 : .05, 1.02, s * W, y, 0, F); } fr.box(1.2, .16, 1.2, 0, 2.55, 0, 0x74806f); fr.box(1.08, .1, 1.08, 0, 2.67, 0, 0x74806f);
+    const ph = new Build(); ph.box(.42, .06, .3, 0, 1.0, -.32, 0x8d8f88); ph.box(.27, .36, .2, 0, 1.24, -.34, 0x3f7a4c); ph.box(.27, .1, .1, 0, 1.38, -.22, 0x3f7a4c, .5); for (let i = 0; i < 12; i++) ph.box(.026, .02, .02, -.02 + (i % 3) * .038, 1.27 - (i / 3 | 0) * .032, -.232, 0xd9d6c8); ph.box(.05, .23, .06, -.1, 1.25, -.215, 0x1b2420); ph.box(.06, .05, .08, -.1, 1.36, -.2, 0x1b2420); ph.box(.06, .05, .08, -.1, 1.14, -.2, 0x1b2420); ph.tube([[-.12, 1.1, -.24], [-.18, .8, -.2], [-.1, .7, -.25], [-.05, .98, -.3]], .009, 0x151515, 18, 5);
+    const fm = tri(A.plaster, A.plaster_n, .7, { rough: .55, metal: .15, dirt: .6, bump: .5 }), glass = new THREE.MeshStandardMaterial({ color: 0xa9c4c0, roughness: .08, transparent: true, opacity: .16, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false }), pg = ph.done(), fg = fr.done(), gg = new Build(); for (const s of [-1, 1]) { gg.box(.95, 2.24, .008, 0, 1.28, s * W, 0xffffff); gg.box(.008, 2.24, .95, s * W, 1.28, 0, 0xffffff); } const gl = gg.done(), lampG = new THREE.BoxGeometry(.7, .03, .7);
+    this.l = []; const pts = [[0, 0]]; for (let i = 0; i < 400 && pts.length < 15; i++) { const a = r() * 6.28, d = 8 + r() * 33, x = Math.cos(a) * d, z = Math.sin(a) * d; if (pathDist(cx + x, cz + z) < 1.6 || pts.some((q) => Math.hypot(q[0] - x, q[1] - z) < 8.5)) continue; pts.push([x, z]); }
+    pts.forEach(([x, z], i) => { const X = cx + x + (i ? 0 : 3), Z = cz + z, g = new THREE.Group(), on = i % 3 !== 1, lm = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffd9a0, emissiveIntensity: on ? 3.2 : 0 }), lamp = new THREE.Mesh(lampG, lm); lamp.position.y = 2.44; g.add(new THREE.Mesh(fg, fm), new THREE.Mesh(pg, fm), lamp, new THREE.Mesh(gl, glass)); g.position.set(X, Math.max(WATER - .02, height(X, Z)), Z); g.rotation.set((r() - .5) * .07, r() * 6.28, (r() - .5) * .09); g.updateMatrixWorld(); scene.add(g); block(X, Z, .85); this.l.push({ g, x: X, z: Z, on, lm, i }); });
+    this.lights = Array.from({ length: low ? 1 : 3 }, () => { const l = new THREE.PointLight(0xffc98c, 0, 13, 1.6); scene.add(l); return l; });
+    // ボックスいっぱいの顔
+    this.f = new THREE.Group(); this.fm = new THREE.Mesh(A.head, mSkin); this.fm.frustumCulled = false; this.f.add(this.fm); const em = eyeMat(), eg = new THREE.SphereGeometry(1, 32, 24); this.eyes = A.eyes.map(([x, y, z, q]) => { const e = new THREE.Mesh(eg, em); e.position.set(x, y, z - .004); e.scale.setScalar(q * .985); this.f.add(e); return e; }); this.f.scale.set(.54, .84, .5); this.f.visible = false; scene.add(this.f); this.spot = V(this.l[0].x, 0, this.l[0].z + 1.7); this.reset();
+  }
+  reset() { this.ring = null; this.at = null; this.f.visible = false; this.rt = 0; this.wait = 4; this.w = { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }; this.hot = 0; this.prev = null; for (const b of this.l) b.lm.emissiveIntensity = b.on ? 3.2 : 0; }
+  update(dt, t, P, game) {
+    const w = weight(2, P.pos.x, P.pos.z); for (const b of this.l) { b.d = Math.hypot(b.x - P.pos.x, b.z - P.pos.z); b.g.visible = b.d < 95; } const s = [...this.l].sort((a, b) => a.d - b.d); this.lights.forEach((l, i) => { const b = s.filter((q) => q.lm.emissiveIntensity > .1)[i]; l.intensity = b && b.d < 45 ? 5.5 * Math.min(1, b.lm.emissiveIntensity / 3) : 0; if (b) l.position.set(b.x, b.g.position.y + 2.1, b.z); });
+    if (w < .15) { if (this.at || this.ring) this.reset(); return 0; } const look = (b) => ((b.x - P.pos.x) * P.fwd.x + (b.z - P.pos.z) * P.fwd.z) / (b.d || 1) > .55;
+    // 近すぎず遠すぎないボックスで電話が鳴る
+    if (!this.ring && !this.at && (this.wait -= dt) < 0) { this.ring = s.find((b) => b.d > 9 && b.on && b !== this.prev) || null; this.rt = 0; } if (this.ring) { const b = this.ring; if ((this.rt -= dt) < 0) { this.rt = 3.1; snd.ring(game.pan(b.x, b.z), Math.max(.05, .55 * (1 - b.d / 60) ** 1.5)); }
+      if (b.d < 12 && !look(b) || b.d < 3.6) { this.at = b; this.ring = null; this.prev = b; this.prox = 0; this.far = 0; this.t = 0; } } // 目を離すと、鳴りやんで、いる
+    let ten = 0; if (this.at) { const b = this.at; this.t += dt; const to = Math.atan2(P.pos.x - b.x, P.pos.z - b.z), W = { blink: .0, jaw: 0, smile: 0, wide: .3, rage: 0 }; if (!this.f.visible) { this.f.visible = true; this.yaw = to; } this.yaw += Math.atan2(Math.sin(to - this.yaw), Math.cos(to - this.yaw)) * (1 - Math.exp(-1.3 * dt));
+      ten = Math.max(0, .75 * (1 - b.d / 14)); if (game.calm) { W.blink = b.d < 3 ? .75 : .35; W.smile = b.d < 4 ? .6 : 0; W.wide = 0; ten *= .5; } else if (b.d < 2.4) { this.prox += dt; W.wide = 1; b.lm.emissiveIntensity = Math.random() < .2 ? .6 : 3; if (this.prox > 1.7) { game.catch('booth', b); return 1; } } else { this.prox = Math.max(0, this.prox - dt); b.lm.emissiveIntensity = 3.2; }
+      for (const k in W) this.w[k] += (W[k] - this.w[k]) * (1 - Math.exp(-3 * dt)); this.place(P); if (b.d > 17 || this.t > 40 && !look(b)) { this.at = null; this.f.visible = false; this.wait = 6 + Math.random() * 8; b.lm.emissiveIntensity = 3.2; } }
+    return ten;
+  }
+  place(P, push = 0) { const b = this.at; this.f.position.set(b.x + Math.sin(this.yaw) * push, b.g.position.y + 1.62, b.z + Math.cos(this.yaw) * push); this.f.rotation.set(0, this.yaw, 0); const m = this.fm.morphTargetInfluences; m[0] = this.w.blink; m[1] = this.w.jaw; m[2] = this.w.smile; m[3] = this.w.wide; m[4] = this.w.rage; const e = V(0, Math.max(-.3, Math.min(.3, (P.pos.y - this.f.position.y) / Math.max(1, b.d))), 1).normalize(); for (const o of this.eyes) o.quaternion.setFromUnitVectors(V(0, 0, 1), e); }
+}
