@@ -6,7 +6,7 @@ const at = (d) => [Math.sin(d * Math.PI / 180) * R, -Math.cos(d * Math.PI / 180)
 // 色: low/high=霧の低い所と空, den=霧の濃さ, gr=草の色, amb=環境光の強さ, sun=光の色
 export const FIELDS = [
   { id: 'forest', at: at(0), low: C3(.075, .095, .09), high: C3(.70, .645, .79), den: .030, gr: C3(.42, .48, .27), amb: 1, sun: C3(.95, .88, 1) },
-  { id: 'flower', at: at(72), low: C3(.20, .13, .055), high: C3(.86, .60, .34), den: .0165, gr: C3(.80, .60, .28), amb: .95, sun: C3(1.35, .92, .5) },
+  { id: 'flower', at: at(72), low: C3(.23, .125, .06), high: C3(.92, .575, .36), den: .0165, gr: C3(.80, .60, .28), amb: .95, sun: C3(1.35, .92, .5) },
   { id: 'marsh', at: at(144), low: C3(.018, .042, .052), high: C3(.13, .25, .31), den: .026, gr: C3(.30, .36, .26), amb: .42, sun: C3(.35, .55, .66) },
   { id: 'snow', at: at(216), low: C3(.36, .30, .42), high: C3(.80, .60, .72), den: .021, gr: C3(.62, .55, .45), amb: 1.05, sun: C3(1.05, .78, .95) },
   { id: 'bed', at: at(288), low: C3(.10, .12, .19), high: C3(.42, .47, .66), den: .019, gr: C3(.42, .47, .44), amb: .75, sun: C3(.72, .82, 1.15) },
