@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>わすれもの</title>
-<meta name="claude:search" content="ドリームコアの一人称3Dホラー探索ゲーム。ステージ1は、巨大な顔が枝から逆さに実る霧の森。説明のない世界を歩き、落ちている物に触れて、出口を見つける。A first-person dreamcore / weirdcore browser horror game set in a misty forest where giant faces hang from the trees, with a gentle mode without jump scares.">
+<meta name="claude:search" content="ドリームコアの一人称3Dホラー探索ゲーム。巨大な顔が枝から逆さに実る霧の森と、花がみな一輪の太陽を見つめるひまわり畑。説明のない世界を歩き、落ちている物に触れて、出口を見つける。A first-person dreamcore / weirdcore browser horror game set in a misty forest where giant faces hang from the trees, with a gentle mode without jump scares.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&display=swap">
 <style>
@@ -18,6 +18,6 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script></head><body>
 <canvas id="view" aria-label="ゲーム画面"></canvas><div id="stick"><i></i></div><button id="pb" aria-label="設定"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.61.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.25.42.49.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.12-.56 1.62-.94l2.39.96c.23.08.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></button>
 <main id="title"><h1>わすれもの</h1><button id="go" disabled>…</button><button id="go2" disabled hidden>目をさます（びっくりなし）</button><p id="how"></p><p>大きな音と、驚く場面があります<br>苦手なら「びっくりなし」で</p></main>
-<section id="pause" hidden><button id="res">もどる</button><label>視点の速さ <input id="sens" type="range" min="0.4" max="2" step="0.1" value="1"></label><button id="cm">びっくり：あり</button><button id="mute">音を消す</button></section>
+<section id="pause" hidden><button id="res">もどる</button><label>視点の速さ <input id="sens" type="range" min="0.4" max="2" step="0.1" value="1"></label><button id="cm">びっくり：あり</button><button id="mute">音を消す</button><div><button id="s1">ステージ1</button><button id="s2">ステージ2</button></div></section>
 <section id="dead" hidden><button id="re">もう一度</button><button id="re2">もう一度（びっくりなし）</button></section><section id="fin" hidden><button id="again">もういちど、目をさます</button></section>
 <script type="module" src="./main.js"></script></body></html>

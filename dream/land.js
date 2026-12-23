@@ -6,7 +6,7 @@ const at = (d) => [Math.sin(d * Math.PI / 180) * R, -Math.cos(d * Math.PI / 180)
 // 色: low/high=霧の低い所と空, den=霧の濃さ, gr=草の色, amb=環境光の強さ, sun=光の色
 export const FIELDS = [
   { id: 'forest', at: at(0), low: C3(.075, .095, .09), high: C3(.70, .645, .79), den: .030, gr: C3(.42, .48, .27), amb: 1, sun: C3(.95, .88, 1) },
-  { id: 'flower', at: at(72), low: C3(.20, .13, .055), high: C3(.86, .60, .34), den: .021, gr: C3(.80, .60, .28), amb: .95, sun: C3(1.35, .92, .5) },
+  { id: 'flower', at: at(72), low: C3(.20, .13, .055), high: C3(.86, .60, .34), den: .0165, gr: C3(.80, .60, .28), amb: .95, sun: C3(1.35, .92, .5) },
   { id: 'marsh', at: at(144), low: C3(.018, .042, .052), high: C3(.13, .25, .31), den: .026, gr: C3(.30, .36, .26), amb: .42, sun: C3(.35, .55, .66) },
   { id: 'snow', at: at(216), low: C3(.36, .30, .42), high: C3(.80, .60, .72), den: .021, gr: C3(.62, .55, .45), amb: 1.05, sun: C3(1.05, .78, .95) },
   { id: 'bed', at: at(288), low: C3(.10, .12, .19), high: C3(.42, .47, .66), den: .019, gr: C3(.42, .47, .44), amb: .75, sun: C3(.72, .82, 1.15) },
@@ -26,12 +26,14 @@ export function height(x, z) {
 }
 export const WATER = -.16;
 // 忘れ物のまわりは、土がむき出し
-const BARE = [[0, 1.6, -2], [1, 1.2, 1.6]].map(([k, x, z]) => [FIELDS[k].at[0] + x, FIELDS[k].at[1] + z]);
+const BARE = [];
 // 道: 広場から各土地へ、そして隣どうしの土地へ
 const segs = []; { const way = (a, b, s, end = 1) => { let p = null; for (let i = 0; i <= 18; i++) { const t = i / 18 * end, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), o = Math.sin(t * Math.PI) * (Math.sin(t * 7 + s) * 5 + Math.sin(t * 3 + s * 2) * 6), q = [a[0] + dx * t - dz / l * o, a[1] + dz * t + dx / l * o]; if (p) segs.push([...p, ...q]); p = q; } }; FIELDS.forEach((f, i) => { way([0, 0], f.at, i * 1.7); way(f.at, FIELDS[(i + 1) % 5].at, i * 2.3 + 1); }); }
 export function pathDist(x, z) { let m = 1e9; for (const [a, b, c, d] of segs) { const ux = c - a, uz = d - b, t = Math.max(0, Math.min(1, ((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz))), px = x - a - ux * t, pz = z - b - uz * t, q = px * px + pz * pz; if (q < m) m = q; } return Math.sqrt(m); }
 // 障害物（円）
 const hash = new Map(), hk = (x, z) => Math.floor(x / 6) * 1000 + Math.floor(z / 6);
+// ステージを切り替える前に、前の土地の記録を消す
+export function setStage(k) { STAGE.k = k; hash.clear(); STUMPS.length = HEADS.length = 0; BARE.length = 0; const [x, z] = FIELDS[k].at; BARE.push(k ? [x + 1.2, z + 1.6] : [x + 1.6, z - 2]); }
 export function block(x, z, r, off) { const o = { x, z, r, off }; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = hk(x + i * 6, z + j * 6); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(o); } return o; }
 export function collide(p, r) { for (const o of hash.get(hk(p.x, p.z)) || []) { if (o.off) continue; const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), m = o.r + r; if (d < m && d > 1e-4) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); } } }
 export const solidAt = (x, z) => (hash.get(hk(x, z)) || []).some((o) => !o.off && Math.hypot(o.x - x, o.z - z) < o.r);
@@ -67,10 +69,12 @@ export class Land {
     this.hemi = new THREE.HemisphereLight(0xd9d2ea, 0x2c3326, .75); this.sun = new THREE.DirectionalLight(0xffffff, 1.05); this.sun.position.set(-5, 11, -7); this.back = new THREE.DirectionalLight(0xb9c7c2, .4); this.back.position.set(4, 5, 9); scene.add(this.hemi, this.sun, this.back);
     this.plan(); this.maps(); this.ground(); this.water(); this.patches(); this.trees(); this.mood = { low: HUB.low.clone(), high: HUB.high.clone(), den: HUB.den, amb: 1, sun: HUB.sun.clone() }; this.w = [0, 0, 0, 0, 0];
   }
+  // 使い終わった土地の後片づけ（共有の画像は残す）
+  static free(scene, land) { scene.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) m?.dispose(); if (o.isInstancedMesh) o.dispose(); }); land.tA.dispose(); land.tB.dispose(); }
   static env(r) { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d);float g=smoothstep(.12,.7,n.y+.12*n.z);vec3 c=mix(vec3(.13,.145,.14),vec3(1.02,.97,1.1),g);c=mix(c,vec3(.05,.052,.045),smoothstep(.05,-.3,n.y));gl_FragColor=vec4(c,1.);}` }))); const p = new THREE.PMREMGenerator(r), t = p.fromScene(s, .03).texture; p.dispose(); return t; }
   plan() { // 顔のなる木と切り株の場所を先に決める
-    const [fx, fz] = FIELDS[0].at, hr = rng(31); HEADS.length = 0;
-    for (let i = 0; i < 16000 && HEADS.length < 20; i++) { const x = fx + (hr() - .5) * 90, z = fz + (hr() - .5) * 90, d = pathDist(x, z); if (weight(0, x, z) < .6 || d < 1.9 || d > 4.6 || HEADS.some((o) => Math.hypot(o.x - x, o.z - z) < 7.5)) continue; let b = null; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, tx = x + Math.cos(a) * 3.4, tz = z + Math.sin(a) * 3.4, q = pathDist(tx, tz); if (!b || q > b.q) b = { q, tx, tz }; } if (b.q < 3.6 || Math.hypot(b.tx - fx - 1.6, b.tz - fz + 2) < 3 || !clearAt(b.tx, b.tz, 2)) continue; HEADS.push({ x, z, tx: b.tx, tz: b.tz }); block(b.tx, b.tz, .7); }
+    const [fx, fz] = FIELDS[STAGE.k].at, hr = rng(31 + STAGE.k), forest = STAGE.k === 0;
+    for (let i = 0; forest && i < 16000 && HEADS.length < 20; i++) { const x = fx + (hr() - .5) * 90, z = fz + (hr() - .5) * 90, d = pathDist(x, z); if (weight(0, x, z) < .6 || d < 1.9 || d > 4.6 || HEADS.some((o) => Math.hypot(o.x - x, o.z - z) < 7.5)) continue; let b = null; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, tx = x + Math.cos(a) * 3.4, tz = z + Math.sin(a) * 3.4, q = pathDist(tx, tz); if (!b || q > b.q) b = { q, tx, tz }; } if (b.q < 3.6 || Math.hypot(b.tx - fx - 1.6, b.tz - fz + 2) < 3 || !clearAt(b.tx, b.tz, 2)) continue; HEADS.push({ x, z, tx: b.tx, tz: b.tz }); block(b.tx, b.tz, .7); }
     for (const o of HEADS) block(o.x, o.z, 1.3, true); // 実の真下には木を生やさない
     for (let i = 0; i < 9000 && STUMPS.length < 11; i++) { const x = fx + (hr() - .5) * 86, z = fz + (hr() - .5) * 86, d = pathDist(x, z); if (d < 1.9 || d > 5 || Math.hypot(x - fx, z - fz) > STAGE.r - 5 || STUMPS.some((o) => Math.hypot(o.x - x, o.z - z) < 11) || !clearAt(x, z, 1.4)) continue; const s = .8 + hr() * .35; STUMPS.push({ x, z, s, y: height(x, z) + .58 * s }); block(x, z, .46 * s); BARE.push([x, z]); }
   }
@@ -141,7 +145,7 @@ export class Land {
       for (let i = 0; i < 16; i++) T.leaf(cv.getPointAt(.68 + .32 * hr2()), 1.1 + hr2() * .7, hr2); for (let k = 0; k < 8; k++) { const a = k * 2.4 + hr2(), h = y + 5.2 + k * 1.5, l = 2.2 + hr2() * 2.4, c = Math.cos(a), s = Math.sin(a); if (k < 3 && c * dx + s * dz > .2) continue; const b = T.limb([P3(o.tx, h, o.tz), P3(o.tx + c * l * .5, h + .7, o.tz + s * l * .5), P3(o.tx + c * l, h + .9, o.tz + s * l)], .15, .03, 6, 6); for (let i = 0; i < 9; i++) T.leaf(b.getPointAt(.35 + .65 * hr2()), 1.4 + hr2() * .8, hr2); } }
     for (const o of STUMPS) { const y = height(o.x, o.z), k = o.s; T.limb([P3(o.x, y - .3, o.z), P3(o.x, y + .1, o.z), P3(o.x, o.y, o.z)], .42 * k, .37 * k, 8, 18, .55); }
     { const g = new THREE.CircleGeometry(.4, 28).rotateX(-Math.PI / 2), m = new THREE.InstancedMesh(g, tri(A.oak, A.oak_n, .9, { vc: false, bump: .3, dirt: .35 }), STUMPS.length); m.material.color.set(0xb79a6c); m.frustumCulled = false; STUMPS.forEach((o, i) => m.setMatrixAt(i, new THREE.Matrix4().compose(P3(o.x, o.y + .004, o.z), new THREE.Quaternion(), P3(o.s, 1, o.s)))); this.scene.add(m); }
-    T.done().forEach((g, i) => this.scene.add(new THREE.Mesh(g, i ? al : ob))); this.tick = 0;
+    T.done().forEach((g, i) => { if (g.index.count) this.scene.add(new THREE.Mesh(g, i ? al : ob)); }); this.tick = 0;
   }
   refresh(p) {
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), put = (P, o, ry) => { M.compose(v.set(o.x, o.y, o.z), q.setFromEuler(e.set(o.rx || 0, ry, o.rz || 0, 'YXZ')), s.setScalar(o.s)); P.put(M, o.c); }, by = (l, m) => l.map((o) => (o.d = Math.hypot(o.x - p.x, o.z - p.z), o)).filter((o) => o.d < m).sort((a, b) => a.d - b.d);

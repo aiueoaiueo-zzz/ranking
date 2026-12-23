@@ -6,8 +6,8 @@ export class Post {
     this.r = r; this.low = low; this.scale = low ? .8 : 1; const H = THREE.HalfFloatType;
     this.a = new THREE.WebGLRenderTarget(4, 4, { type: H, samples: low ? 2 : 4 }); this.a.depthTexture = new THREE.DepthTexture(4, 4); this.a.depthTexture.type = THREE.UnsignedIntType;
     this.b = new THREE.WebGLRenderTarget(4, 4, { type: H, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    const u = this.u = { t: { value: this.a.texture }, dz: { value: this.a.depthTexture }, bl: { value: this.b.texture }, time: { value: 0 }, focus: { value: 7 }, dread: { value: 0 }, black: { value: 0 }, near: { value: .1 }, far: { value: 220 }, res: { value: new THREE.Vector2() }, asp: { value: 1 }, P: { value: new THREE.Matrix4() } };
-    const common = `varying vec2 v;uniform sampler2D t,dz,bl;uniform float time,focus,dread,black,near,far,asp;uniform vec2 res;
+    const u = this.u = { t: { value: this.a.texture }, dz: { value: this.a.depthTexture }, bl: { value: this.b.texture }, time: { value: 0 }, focus: { value: 7 }, dread: { value: 0 }, sun: { value: 0 }, black: { value: 0 }, near: { value: .1 }, far: { value: 220 }, res: { value: new THREE.Vector2() }, asp: { value: 1 }, P: { value: new THREE.Matrix4() } };
+    const common = `varying vec2 v;uniform sampler2D t,dz,bl;uniform float time,focus,dread,sun,black,near,far,asp;uniform vec2 res;
       float Z(vec2 u){float d=texture2D(dz,u).x*2.-1.;return 2.*near*far/(far+near-d*(far-near));}
       float C(float z){return clamp(abs(1./focus-1./z)*focus*(z<focus?.62:.42)-.06,0.,1.)*mix(1.,.5,smoothstep(6.,14.,focus))*mix(1.,.18,step(1.3,focus)*(1.-smoothstep(.8,1.,z)));}
       float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}`;
@@ -21,7 +21,7 @@ export class Post {
         float ca=.0009+r*.0022+dread*.0025;vec3 k=vec3(L(u+q*ca*2.).r,L(u).g,L(u-q*ca*2.).b);k*=1.-ao*.95;
         vec2 o3=vec2(3.,3.*asp)/res.x*4.;vec3 b=(textureLod(bl,u+o3,3.).rgb+textureLod(bl,u-o3,3.).rgb)*.28+(textureLod(bl,u+o3.yx*4.,5.).rgb+textureLod(bl,u-o3.yx*4.,5.).rgb)*.22;
         k=mix(k,b,.13);k+=max(b-.35,0.)*vec3(.62,.42,.5)*.5;
-        k*=1.2-dread*.18;k=k*(2.51*k+.03)/(k*(2.43*k+.59)+.14);float l=dot(k,vec3(.3,.59,.11));
+        k*=1.2-dread*.18;k=k*(1.+sun*1.1)+vec3(1.,.70,.30)*sun*sun*(.10+r*1.5);k=mix(k,vec3(5.,4.6,3.6),smoothstep(1.,2.,sun));k=k*(2.51*k+.03)/(k*(2.43*k+.59)+.14);float l=dot(k,vec3(.3,.59,.11));
         k=mix(vec3(l),k,.78-dread*.25);k=mix(k*vec3(.96,1.015,.96),k*vec3(1.045,.965,1.05),smoothstep(.12,.7,l));k=k*.96+vec3(.010,.012,.012);
         k*=1.-r*(.85+dread*1.1);k=mix(k*12.92,1.055*pow(max(k,0.),vec3(1./2.4))-.055,step(.0031308,k));
         float gn=h(floor(v*res*.62)/res+fract(time*13.7))+h(v*res/res+fract(time*7.3))-1.;k+=gn*.036*(1.-l*.55);k*=1.+.012*sin(time*23.);gl_FragColor=vec4(k*(1.-black),1.);}`);
