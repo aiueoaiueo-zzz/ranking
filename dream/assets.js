@@ -57,7 +57,7 @@ export function skin(o = {}) {
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=part>2.5?.08:part>.5?${o.dry ? '.85' : '.28'}:clamp(pl.b*.95+.05,.36,.9)-drip*.12;`)
       .replace('#include <normal_fragment_maps>', o.lite ? '' : `if(part<.5){vec2 a=(texture2D(pN,vR.zy*.62).xy*2.-1.)*tw.x,b=(texture2D(pN,vR.xz*.62+.37).xy*2.-1.)*tw.y,d=(texture2D(pN,vR.xy*.62+.71).xy*2.-1.)*tw.z;
         vec2 a2=(texture2D(pN,vR.zy*2.3).xy*2.-1.)*tw.x,d2=(texture2D(pN,vR.xy*2.3+.71).xy*2.-1.)*tw.z;
-        vec3 o=vec3(b.x+d.x+d2.x*.45,a.y+d.y+(a2.y+d2.y)*.45,a.x+b.y+a2.x*.45);normal=normalize(normal+normalMatrix*o*.55);}`)
+        vec3 o=vec3(b.x+d.x+d2.x*.45,a.y+d.y+(a2.y+d2.y)*.45,a.x+b.y+a2.x*.45);normal=normalize(normal+normalMatrix*o*.55${o.dry ? '/length(normalMatrix[0])' : ''});}`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(.45,1.,cav);reflectedLight.indirectSpecular*=cav*cav;reflectedLight.directDiffuse*=mix(.6,1.,cav);');
   };
   return m;
