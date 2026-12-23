@@ -3,12 +3,11 @@ import { World, height, surface, ZONES } from './world.js';
 import { Friend } from './friend.js';
 import { Post } from './post.js';
 import { audio } from './audio.js';
-import { ITEMS, BALLOON, INTRO, TIPS, ENDINGS } from './story.js';
+import { ITEMS, BALLOON, ENDINGS } from './story.js';
 
 const $ = (s) => document.querySelector(s), touch = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store = { get: (k) => { try { return localStorage.getItem('wasuremono.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('wasuremono.' + k, v); } catch { /* 保存できなくても遊べる */ } } };
 document.body.classList.toggle('touch', touch);
-$('#intro').innerHTML = INTRO.join('<br>');
 $('#how').innerHTML = (touch ? ['左側をドラッグで歩く', '大きく倒すと走る', '右側をドラッグで見まわす'] : ['WASD 歩く', 'マウス 見まわす', 'Shift 走る', 'C しゃがむ']).map((s) => `<li>${s}</li>`).join('');
 
 const ICON = {
@@ -38,21 +37,32 @@ const keys = {}, joy = { on: false, x: 0, y: 0 };
 let mode = 'title', T = 0, fear = 0, chaseV = 0, heartT = 0, chimeT = 2, dirT = 8, punch = 0, foundAt = -9, handT = 0, locked = false, sens = +(store.get('sens') || 1), seen = {}, catcher = null, catchT = 0;
 const game = {
   found: 0, final: false, time: 0, lives: 3,
-  onNotice() { if (!seen.notice) { seen.notice = 1; say(TIPS.notice, 3); } },
-  onReach() { say(seen.reach > 2 ? '' : TIPS.reach, 3); seen.reach = (seen.reach || 0) + 1; },
-  onCalm(near) { if ((seen.calm || 0) < 2 && !near) { seen.calm = (seen.calm || 0) + 1; say(TIPS.calm, 3); } },
-  onFound(f, pan) { if (T - foundAt > 1.2) { audio.found(pan); say(TIPS.chase, 1.3, true, .3); } foundAt = T; punch = 1; },
-  onCaught(f) { if (mode !== 'play') return; mode = 'caught'; catcher = f; catchT = 0; f.setFace(2); say(''); audio.caught(); navigator.vibrate?.([60, 30, 220]); },
+  // 遊びかたは文字で教えない。最初の接触だけは必ず無害にして、体験で覚えてもらう
+  onNotice() {}, onCalm() {},
+  onReach(f) { if (!seen.reach) { seen.reach = 1; f.danger = false; } },
+  onFound(f, pan) { if (!seen.found && !game.final) { seen.found = 1; f.danger = false; } if (T - foundAt > 1.2) audio.found(pan); foundAt = T; punch = 1; },
+  onCaught(f) { if (mode !== 'play') return; mode = 'caught'; catcher = f; catchT = 0; f.setFace(2); audio.caught(); navigator.vibrate?.([60, 30, 220]); },
 };
-let msgT = 0, msgDelay;
-function say(s, sec = 3, big = false, delay = 0) { clearTimeout(msgDelay); const m = $('#msg'); m.classList.remove('on'); if (!s) return; msgDelay = setTimeout(() => { m.className = big ? 'big on' : 'on'; m.textContent = s; msgT = sec; }, delay * 1000); }
 let memTimers = [];
 function memory(lines, sec = 6) { memTimers.forEach(clearTimeout); const m = $('#mem'); m.innerHTML = lines.map((l) => `<p>${l}</p>`).join(''); m.classList.add('on'); memTimers = [setTimeout(() => m.classList.remove('on'), sec * 1000)]; }
 
 function hud() {
-  const list = game.found >= 4 ? [...ITEMS, BALLOON] : ITEMS;
-  $('#bag').innerHTML = list.map((d) => { const it = items.find((i) => i.def === d), got = it?.got; return `<div class="${got ? 'got' : ''}" style="--c:${ICON[d.id][0]}"><svg viewBox="0 0 24 24">${ICON[d.id][1]}</svg><span>${got ? d.name : d.hint}</span></div>`; }).join('');
-  $('#lives').innerHTML = [0, 1, 2].map((i) => `<i class="${i < game.lives ? '' : 'x'}"></i>`).join('');
+  // 1つ目で持ち物が現れ、2つ目で「まだある」と分かる
+  const got = items.filter((i) => i.got), best = seen.max = Math.max(seen.max || 0, got.length), slots = best > 1 ? Math.max(4, got.length) : got.length;
+  $('#bag').innerHTML = Array.from({ length: slots }, (_, i) => { const d = got[i]?.def; return d ? `<div class="got" style="--c:${ICON[d.id][0]}"><svg viewBox="0 0 24 24">${ICON[d.id][1]}</svg></div>` : '<div class="none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></svg></div>'; }).join('');
+  $('#lives').hidden = game.lives === 3; $('#lives').innerHTML = [0, 1, 2].map((i) => `<i class="${i < game.lives ? '' : 'x'}"></i>`).join('');
+  drawDoor();
+}
+// 扉の落書き。拾ったものだけ色がつく
+let doorTex, doorCtx; const art = {};
+function drawDoor() {
+  if (!doorCtx) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 1024; doorCtx = c.getContext('2d'); doorTex = new THREE.CanvasTexture(c); doorTex.colorSpace = THREE.SRGBColorSpace;
+    for (const z of [-.066, .066]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.74, 1.48), new THREE.MeshLambertMaterial({ map: doorTex, transparent: true, depthWrite: false })); m.position.set(.55, 1.225, z); if (z < 0) m.rotation.y = Math.PI; world.leaf.add(m); }
+    for (const d of ITEMS) for (const on of [0, 1]) { const im = new Image(), [col, path] = ICON[d.id]; im.onload = drawDoor; im.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 24 24" fill="${on ? col : 'none'}" stroke="#4a2436" stroke-opacity="${on ? 1 : .5}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`); art[d.id + on] = im; }
+  }
+  doorCtx.clearRect(0, 0, 512, 1024);
+  ITEMS.forEach((d, i) => { const im = art[d.id + (items.some((q) => q.def === d && q.got) ? 1 : 0)]; if (!im.complete) return; doorCtx.save(); doorCtx.translate(i % 2 ? 380 : 132, i < 2 ? 210 : 800); doorCtx.rotate([-.12, .1, .08, -.09][i]); doorCtx.drawImage(im, -105, -105); doorCtx.restore(); }); doorTex.needsUpdate = true;
 }
 function putItem(it) {
   const z = it.def.zone; let p;
@@ -68,30 +78,29 @@ function placeFriend(f, min, max, hidden) {
 }
 function reset() {
   items.forEach((i) => { scene.remove(i.g); }); items = [];
-  Object.assign(P, { x: 0, z: 5, yaw: 0, pitch: 0, speed: 0, crouch: false, stam: 1, tired: false, y: height(0, 5) });
+  Object.assign(P, { x: 1.5, z: 13, yaw: 0, pitch: 0, speed: 0, crouch: false, stam: 1, tired: false, y: height(1.5, 13) });
   Object.assign(game, { found: 0, final: false, time: 0, lives: 3 }); seen = {}; handT = 0; fear = chaseV = 0; catcher = null;
   world.stage(0); world.skyU.dusk.value = 0; world.openDoor(false); child.g.visible = false; $('#crouch').classList.remove('on');
   friends.forEach((f, i) => { f.reset(i % 5 !== 1 && i % 5 !== 3); f.g.visible = i < 5; if (i < 5) placeFriend(f, 26 + i * 3, 48 + i * 6); });
   ITEMS.forEach(addItem); hud();
 }
 function pick(it) {
-  it.got = true; it.g.visible = false; game.found++; audio.pick(); memory(it.def.memory, it.def === BALLOON ? 5 : 6.5); say('');
+  it.got = true; it.g.visible = false; game.found++; audio.pick(); memory(it.def.memory, it.def === BALLOON ? 5 : 6.5);
   world.stage(game.found); friends.forEach((f) => { if (f.state !== 'chase' && f.state !== 'windup') f.leave(game, true); f.cool = Math.max(f.cool, 7); });
   if (it.def === BALLOON) return finale();
   const f = friends.find((x) => !x.g.visible); if (f) { f.g.visible = true; f.reset(Math.random() < .65); placeFriend(f, 24, 48, true); }
-  if (game.found === 4 && !items.some((i) => i.def === BALLOON)) { addItem(BALLOON); setTimeout(() => { if (mode === 'play') say(BALLOON.hint, 5); }, 7000); $('#bag').setAttribute('aria-expanded', 'true'); }
+  if (game.found === 4 && !items.some((i) => i.def === BALLOON)) { addItem(BALLOON); }
   hud();
 }
 function finale() {
   game.final = true; audio.turn(); world.openDoor(true); hud(); child.g.visible = true; child.place(-4.5, -5.5); stare(5);
-  setTimeout(() => { if (mode === 'play' && game.final) say(TIPS.final, 4); }, 4600);
 }
 function stare(wait) { friends.forEach((f, i) => { f.g.visible = true; f.reset(true); placeFriend(f, 15, 52); f.set('stare'); f.t = 3.4 - wait; f.delay = i * .35; }); }
 function afterCaught() {
   game.lives--; if (game.lives <= 0) return ending('lost');
   if (game.final) { const p = world.spot((x, z) => { const d = Math.hypot(x, z); return d > 42 && d < 52; }) || [0, 28]; P.x = p[0]; P.z = p[1]; P.yaw = Math.atan2(P.x, P.z); stare(4); }
   else {
-    const got = items.filter((i) => i.got); P.x = 0; P.z = 5; P.yaw = 0; if (got.length) { const l = got[got.length - 1]; const b = items.find((i) => i.def === BALLOON); if (b) { scene.remove(b.g); items.splice(items.indexOf(b), 1); } putItem(l); game.found--; world.stage(game.found); say(`${l.def.name}を、また失くした。`, 4); } else say('まだ、夢の中。', 3);
+    const got = items.filter((i) => i.got); P.x = 0; P.z = 5; P.yaw = 0; if (got.length) { const l = got[got.length - 1]; const b = items.find((i) => i.def === BALLOON); if (b) { scene.remove(b.g); items.splice(items.indexOf(b), 1); } putItem(l); game.found--; world.stage(game.found); }
     friends.forEach((f) => { if (f.g.visible) { f.reset(f.danger); placeFriend(f, 26, 65); f.cool = 5; } });
   }
   P.pitch = 0; P.stam = 1; P.y = height(P.x, P.z); catcher = null; mode = 'play'; hud(); $('#fade').style.opacity = 0;
@@ -105,17 +114,16 @@ function ending(k) {
 // ---- 操作
 const view = $('#view');
 function lock() { if (touch) return; try { const r = view.requestPointerLock?.(); r?.catch?.(() => {}); } catch { /* ドラッグ操作で代用 */ } }
-function begin() { audio.start(); reset(); $('#title').hidden = $('#end').hidden = true; $('#hud').hidden = false; $('#bag').setAttribute('aria-expanded', 'true'); setTimeout(() => $('#bag').setAttribute('aria-expanded', touch ? 'false' : 'true'), 12000); mode = 'play'; lock(); say(INTRO[1], 4); view.focus?.(); document.activeElement?.blur(); }
+function begin() { audio.start(); reset(); $('#title').hidden = $('#end').hidden = true; $('#hud').hidden = false; $('#fade').style.transition = 'none'; $('#fade').style.background = '#fff'; $('#fade').style.opacity = 1; setTimeout(() => { $('#fade').style.transition = ''; $('#fade').style.opacity = 0; }, 700); mode = 'play'; lock(); view.focus?.(); document.activeElement?.blur(); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; for (const k in keys) keys[k] = false; joy.on = false; $('#pause').hidden = false; document.exitPointerLock?.(); audio.suspend(); }
 function resume() { mode = 'play'; $('#pause').hidden = true; audio.resume(); lock(); document.activeElement?.blur(); }
 $('#start').onclick = begin; $('#again').onclick = begin; $('#resume').onclick = resume; $('#pauseB').onclick = pause;
 $('#quit').onclick = () => { audio.resume(); $('#pause').hidden = true; begin(); };
 $('#mute').onclick = (e) => { e.target.textContent = audio.toggle() ? '音を出す' : '音を消す'; };
 $('#sens').value = sens; $('#sens').oninput = (e) => { sens = +e.target.value; store.set('sens', sens); };
-$('#bag').onclick = (e) => { const b = e.currentTarget; b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true'); };
 const crouch = (v) => { P.crouch = v; $('#crouch').classList.toggle('on', v); };
 $('#crouch').onclick = () => crouch(!P.crouch);
-addEventListener('keydown', (e) => { if (mode === 'play' && /^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = true; if (mode === 'play') { if (e.code === 'KeyC') crouch(!P.crouch); if (e.code === 'KeyP' || e.code === 'Escape') pause(); if (e.code === 'Tab') $('#bag').click(); } });
+addEventListener('keydown', (e) => { if (mode === 'play' && /^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = true; if (mode === 'play') { if (e.code === 'KeyC') crouch(!P.crouch); if (e.code === 'KeyP' || e.code === 'Escape') pause(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); document.addEventListener('visibilitychange', () => document.hidden && pause());
 document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === view; if (locked && !l && mode === 'play') pause(); locked = l; });
 const look = (dx, dy, s) => { P.yaw -= dx * s * sens; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - dy * s * sens)); };
@@ -146,7 +154,7 @@ function director(dt) { // 遠くの個体を、見えていない場所へそ�
 function play(dt) {
   game.time += dt; player(dt); let tension = 0, chase = 0, watch = null;
   for (const f of friends) { if (!f.g.visible) continue; f.update(dt, T, P, game); if (mode !== 'play') return; const v = f.state === 'chase' || f.state === 'windup' ? 1 : f.state === 'reach' ? 1 : f.state === 'appraise' ? .75 : f.state === 'stare' ? .9 : f.state === 'notice' ? .3 + f.sus * .4 : f.state === 'search' ? .5 : 0; if (f.state === 'chase') chase = 1; if (v > tension) { tension = v; watch = f; } }
-  if (child.g.visible) { child.update(dt, T, P, game); if (child.dist < 1.9) { if (!handT) say(TIPS.child, 3); handT += dt; if (handT > 1.3) return finish('hand'); } else handT = 0; }
+  if (child.g.visible) { child.update(dt, T, P, game); if (child.dist < 1.9) { handT += dt; if (handT > 1.3) return finish('hand'); } else handT = 0; }
   if (game.final && Math.abs(P.x) < .6 && Math.abs(P.z) < .45) return finish('wake');
   fear += ((chase ? 1 : tension * .62) - fear) * Math.min(1, dt * 3.5); chaseV += (chase - chaseV) * Math.min(1, dt * 5); audio.mood(tension, chase, true);
   if (tension > .25 && (heartT -= dt) <= 0) { audio.heart(.35 + tension * .65); heartT = 1.15 - tension * .68; }
@@ -171,7 +179,7 @@ let last = performance.now(), slow = 0, W = 0, HH = 0;
 function frame(n) {
   requestAnimationFrame(frame); if (window.game?.hold) return; const raw = (n - last) / 1000, dt = Math.min(.05, Math.max(.001, raw)); last = n;
   if (innerWidth !== W || innerHeight !== HH) { W = innerWidth; HH = innerHeight; cam.aspect = W / HH; cam.updateProjectionMatrix(); post.size(W, HH); }
-  if (mode === 'pause') return; T += dt; if (msgT > 0 && (msgT -= dt) <= 0) $('#msg').classList.remove('on');
+  if (mode === 'pause') return; T += dt;
   if (mode === 'play') play(dt); else if (mode === 'caught') caught(dt);
   else if (mode === 'title') { cam.position.set(Math.sin(T * .12) * .5, height(0, 5) + 1.5, 6.2); cam.rotation.set(.07, (W > HH ? .2 : 0) + Math.sin(T * .1) * .03, 0); titleF.pose(dt, T, Math.sin(T * .2) * .1, .1 + Math.sin(T * .35) * .1, 0, 9); }
   for (const it of items) if (!it.got) { it.g.rotation.y = T * .9; it.g.position.y = it.y + Math.sin(T * 1.7) * .1; }

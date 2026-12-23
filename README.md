@@ -15,9 +15,11 @@ python3 -m http.server 8000   # http://localhost:8000 を開く（ビルド不�
 | しゃがむ | C | ボタン |
 | 一時停止 | Esc / P | Ⅱ |
 
+ゲーム内では目的もルールも説明しない。扉の落書き、鳴っている音、相手の反応から、プレイヤーが自分で気づく設計。
+
 ## 構成
 
-- `src/story.js` 物語・ヒント・結末の文章
+- `src/story.js` 物語と結末の文章
 - `src/friend.js` 「ともだち」のAI（無関心 → 気づく → 品定め → 手をのばす → 発見 → 追跡）
 - `src/world.js` マップ、当たり判定、経路探索
 - `src/main.js` 進行、操作、演出 / `src/audio.js` 音の合成 / `src/post.js` 映像のにじみ

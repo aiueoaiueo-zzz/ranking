@@ -1,26 +1,17 @@
 // 忘れものと、物語のテキスト。文章の調整はこのファイルだけで完結する。
 export const ITEMS = [
-  { id: 'boot', name: '黄色い長靴', zone: 'pool', hint: '水の音がする、白い建物',
+  { id: 'boot', name: '黄色い長靴', zone: 'pool',
     memory: ['片方だけの、黄色い長靴。', '「もう片方は、ぼくが持ってる」', '雨の日、あの子はそう言って笑った。'] },
-  { id: 'key', name: '家の鍵', zone: 'town', hint: '同じ家ばかりが並ぶ町',
+  { id: 'key', name: '家の鍵', zone: 'town',
     memory: ['誰もいない家の、鍵。', 'ひとりの夕方は、こわくなかった。', 'あの子が、いつも先に帰っていたから。'] },
-  { id: 'bear', name: 'くまのぬいぐるみ', zone: 'play', hint: '誰も遊んでいない遊び場',
+  { id: 'bear', name: 'くまのぬいぐるみ', zone: 'play',
     memory: ['「もう大きいんだから」と捨てられた、くま。', 'あの子の声は、', 'いつもこのあたりから聞こえていた。'] },
-  { id: 'tag', name: '名札', zone: 'hall', hint: '終わらない黄色い廊下',
+  { id: 'tag', name: '名札', zone: 'hall',
     memory: ['名札。書いてあるのは、わたしの名前じゃない。', 'わたしが、', 'あの子につけてあげた名前だ。'] },
 ];
-export const BALLOON = { id: 'balloon', name: '赤い風船', hint: '空に、赤い風船が見える',
+export const BALLOON = { id: 'balloon', name: '赤い風船',
   memory: ['手を離したのは、風船じゃなくて、', 'わたしのほうだった。'] };
 
-export const INTRO = ['失くしたものは、ここに流れつく。', '忘れものを、ぜんぶ見つけて帰ろう。'];
-export const TIPS = {
-  notice: '……見られている。',
-  reach: '……動かないで。',
-  chase: 'にげて',
-  calm: '……行ったみたい。',
-  final: 'みんなが、こっちを見ている。扉へ。',
-  child: 'あの子が、手をのばしている。',
-};
 export const ENDINGS = {
   wake: { title: '目が覚めた', lines: ['枕元に、長靴と、鍵と、くまと、名札と、しぼんだ風船。', '名札の字は、にじんで読めない。', '……これ、誰の名前だっけ。'],
     foot: 'まだひとつ、忘れたままのものがある。' },
