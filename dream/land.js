@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { A, fogGLSL, packRGB } from './assets.js';
+import { A, fogGLSL, packRGB, tri } from './assets.js';
 // 広場を中心に、5つの土地が地続きでつながる大地。境目は少しずつ混ざる。
 export const R = 108, EDGE = 176, C3 = (r, g, b) => new THREE.Color(r, g, b);
 const at = (d) => [Math.sin(d * Math.PI / 180) * R, -Math.cos(d * Math.PI / 180) * R];
@@ -15,12 +15,14 @@ const HUB = { low: C3(.075, .085, .095), high: C3(.40, .37, .46), den: .018, gr:
 export const rng = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const wob = (x, z) => Math.sin(x * .061 + z * .043) * 5 + Math.sin(z * .083 - x * .05) * 4;
-export const weight = (k, x, z) => { const [a, b] = FIELDS[k].at; return 1 - ss(44, 76, Math.hypot(x - a, z - b) + wob(x, z)); };
+// 1ステージ=1つの土地。その土地が果てまで続く
+export const STAGE = { k: 0, r: 46 };
+export const weight = (k, x, z) => { if (STAGE.k >= 0) return k === STAGE.k ? 1 : 0; const [a, b] = FIELDS[k].at; return 1 - ss(44, 76, Math.hypot(x - a, z - b) + wob(x, z)); };
 export function height(x, z) {
   const r = Math.hypot(x, z), hub = ss(4, 24, r); let h = hub * (.55 * Math.sin(x * .052 + 1) * Math.cos(z * .047) + .22 * Math.sin(x * .16 + z * .11) + .07 * Math.sin(x * .55 - z * .4) * Math.sin(z * .6));
   const m = FIELDS[2].at, dm = Math.hypot(x - m[0], z - m[1]) + wob(x, z) * .6, k = 1 - ss(38, 56, dm); h = h * (1 - k) + k * (-.42 + .09 * Math.sin(x * .3) * Math.sin(z * .27)); h += .5 * Math.exp(-(((dm - 60) / 9) ** 2));
   const b = FIELDS[4].at, db = Math.hypot(x - b[0], z - b[1]); h += 7.5 * Math.exp(-((db / 27) ** 2));
-  return h + ss(EDGE - 8, EDGE + 32, r + wob(x, z) * .5) * 22;
+  if (STAGE.k >= 0) return h; return h + ss(EDGE - 8, EDGE + 32, r + wob(x, z) * .5) * 22;
 }
 export const WATER = -.16;
 // 忘れ物のまわりは、土がむき出し
@@ -32,6 +34,7 @@ export function pathDist(x, z) { let m = 1e9; for (const [a, b, c, d] of segs) {
 const hash = new Map(), hk = (x, z) => Math.floor(x / 6) * 1000 + Math.floor(z / 6);
 export function block(x, z, r, off) { const o = { x, z, r, off }; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = hk(x + i * 6, z + j * 6); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(o); } return o; }
 export function collide(p, r) { for (const o of hash.get(hk(p.x, p.z)) || []) { if (o.off) continue; const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), m = o.r + r; if (d < m && d > 1e-4) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); } } }
+export const solidAt = (x, z) => (hash.get(hk(x, z)) || []).some((o) => !o.off && Math.hypot(o.x - x, o.z - z) < o.r);
 export const clearAt = (x, z, r) => !(hash.get(hk(x, z)) || []).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
 
 // 幹・枝・葉を1本にまとめる
@@ -48,7 +51,7 @@ function wild(near, seed) { // 森の木: 高い幹から、下の枝まで葉�
   for (let k = 0; k < 9; k++) { const y = 4.6 + k * 1.9 + r(), a = k * 2.4 + r(), l = 2.6 + r() * 2.8, c = Math.cos(a), s = Math.sin(a), cv = t.limb([P3(0, y, 0), P3(c * l * .4, y + .5 + r() * .5, s * l * .4), P3(c * l * .75 + r() - .5, y + .8, s * l * .75 + r() - .5), P3(c * l, y + .5 + r() * .8, s * l)], .13, .025, near ? 7 : 3, near ? 6 : 3); const n = near ? 9 : 4; for (let i = 0; i < n; i++) t.leaf(cv.getPointAt(.35 + .65 * (i + r()) / n), (near ? 1.5 : 2.5) + r() * .7, r); }
   return t.done();
 }
-export const BOUGH = 7.5; export const HEADS = []; // 実のなる木 {x,z:実の位置, tx,tz:幹}
+export const STUMPS = []; export const BOUGH = 7.5; export const HEADS = []; // 実のなる木 {x,z:実の位置, tx,tz:幹}
 const EXT = 440, MN = 440; const wind = { value: 0 };
 const flipFix = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/gl_FrontFacing \? 1\.0 : - ?1\.0/, '1.0')); };
 export class Pool { // 近くにある個体だけを描くインスタンス群
@@ -62,9 +65,15 @@ export class Land {
     this.skyU = { lo: { value: C3(0, 0, 0) }, hi: { value: 0 } };
     this.skyM = new THREE.Mesh(new THREE.SphereGeometry(190, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;uniform vec3 lo;uniform float hi;${fogGLSL}void main(){gl_FragColor=vec4(skyFog(normalize(d).y,lo,hi),1.);}` })); this.skyM.renderOrder = -5; this.skyM.frustumCulled = false; scene.add(this.skyM);
     this.hemi = new THREE.HemisphereLight(0xd9d2ea, 0x2c3326, .75); this.sun = new THREE.DirectionalLight(0xffffff, 1.05); this.sun.position.set(-5, 11, -7); this.back = new THREE.DirectionalLight(0xb9c7c2, .4); this.back.position.set(4, 5, 9); scene.add(this.hemi, this.sun, this.back);
-    this.maps(); this.ground(); this.water(); this.patches(); this.trees(); this.mood = { low: HUB.low.clone(), high: HUB.high.clone(), den: HUB.den, amb: 1, sun: HUB.sun.clone() }; this.w = [0, 0, 0, 0, 0];
+    this.plan(); this.maps(); this.ground(); this.water(); this.patches(); this.trees(); this.mood = { low: HUB.low.clone(), high: HUB.high.clone(), den: HUB.den, amb: 1, sun: HUB.sun.clone() }; this.w = [0, 0, 0, 0, 0];
   }
   static env(r) { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d);float g=smoothstep(.12,.7,n.y+.12*n.z);vec3 c=mix(vec3(.13,.145,.14),vec3(1.02,.97,1.1),g);c=mix(c,vec3(.05,.052,.045),smoothstep(.05,-.3,n.y));gl_FragColor=vec4(c,1.);}` }))); const p = new THREE.PMREMGenerator(r), t = p.fromScene(s, .03).texture; p.dispose(); return t; }
+  plan() { // 顔のなる木と切り株の場所を先に決める
+    const [fx, fz] = FIELDS[0].at, hr = rng(31); HEADS.length = 0;
+    for (let i = 0; i < 16000 && HEADS.length < 20; i++) { const x = fx + (hr() - .5) * 90, z = fz + (hr() - .5) * 90, d = pathDist(x, z); if (weight(0, x, z) < .6 || d < 1.9 || d > 4.6 || HEADS.some((o) => Math.hypot(o.x - x, o.z - z) < 7.5)) continue; let b = null; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, tx = x + Math.cos(a) * 3.4, tz = z + Math.sin(a) * 3.4, q = pathDist(tx, tz); if (!b || q > b.q) b = { q, tx, tz }; } if (b.q < 3.6 || Math.hypot(b.tx - fx - 1.6, b.tz - fz + 2) < 3 || !clearAt(b.tx, b.tz, 2)) continue; HEADS.push({ x, z, tx: b.tx, tz: b.tz }); block(b.tx, b.tz, .7); }
+    for (const o of HEADS) block(o.x, o.z, 1.3, true); // 実の真下には木を生やさない
+    for (let i = 0; i < 9000 && STUMPS.length < 11; i++) { const x = fx + (hr() - .5) * 86, z = fz + (hr() - .5) * 86, d = pathDist(x, z); if (d < 1.9 || d > 5 || Math.hypot(x - fx, z - fz) > STAGE.r - 5 || STUMPS.some((o) => Math.hypot(o.x - x, o.z - z) < 11) || !clearAt(x, z, 1.4)) continue; const s = .8 + hr() * .35; STUMPS.push({ x, z, s, y: height(x, z) + .58 * s }); block(x, z, .46 * s); BARE.push([x, z]); }
+  }
   maps() { // 地形の情報をテクスチャにし、草のシェーダーから読む
     const a = new Float32Array(MN * MN * 4), b = new Float32Array(MN * MN * 4), H = THREE.DataUtils.toHalfFloat, ha = new Uint16Array(a.length), hb = new Uint16Array(a.length); this.raw = [a, b];
     for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) { const x = ((i + .5) / MN - .5) * EXT, z = ((j + .5) / MN - .5) * EXT, o = (j * MN + i) * 4, pd = Math.hypot(x, z) < 230 ? Math.min(20, pathDist(x, z)) : 20; a[o] = height(x, z); a[o + 1] = Math.min(pd, ...BARE.map(([u, v]) => Math.hypot(x - u, z - v) * .8)); a[o + 2] = weight(0, x, z); a[o + 3] = weight(1, x, z); b[o] = weight(2, x, z); b[o + 1] = weight(3, x, z); b[o + 2] = weight(4, x, z); b[o + 3] = 1; }
@@ -115,10 +124,8 @@ export class Land {
   }
   trees() {
     const r = rng(12), low = this.low; this.list = []; this.bush = []; this.trunk = [];
-    const [fx, fz] = FIELDS[0].at, hr = rng(31); HEADS.length = 0;
-    for (let i = 0; i < 9000 && HEADS.length < 15; i++) { const x = fx + (hr() - .5) * 90, z = fz + (hr() - .5) * 90, d = pathDist(x, z); if (weight(0, x, z) < .6 || d < 1.9 || d > 4.6 || HEADS.some((o) => Math.hypot(o.x - x, o.z - z) < 7.5)) continue; let b = null; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, tx = x + Math.cos(a) * 3.4, tz = z + Math.sin(a) * 3.4, q = pathDist(tx, tz); if (!b || q > b.q) b = { q, tx, tz }; } if (b.q < 3.6 || Math.hypot(b.tx - fx - 1.6, b.tz - fz + 2) < 3 || !clearAt(b.tx, b.tz, 2)) continue; HEADS.push({ x, z, tx: b.tx, tz: b.tz }); block(b.tx, b.tz, .7); }
-    for (const o of HEADS) block(o.x, o.z, 1.3, true); // 実の真下には木を生やさない
-    for (let i = 0; i < 9000; i++) { const x = fx + (r() - .5) * 150, z = fz + (r() - .5) * 150, w = weight(0, x, z); if (r() > w * 1.1 - .1 || pathDist(x, z) < 2.7 || !clearAt(x, z, 2.1) || Math.hypot(x - fx - 1.6, z - fz + 2) < 3) continue; const s = .65 + r() * .55; this.trunk.push({ x, z, y: height(x, z) - .1, r: r() * 6.28, s, rx: (r() - .5) * .1, rz: (r() - .5) * .1, c: new THREE.Color().setHSL(.2 + r() * .1, .05, .55 + r() * .4) }); block(x, z, .62 * s); }
+    const [fx, fz] = FIELDS[0].at;
+    for (let i = 0; i < 16000; i++) { const x = fx + (r() - .5) * 200, z = fz + (r() - .5) * 200, w = weight(0, x, z); if (r() > w * 1.1 - .1 || pathDist(x, z) < 2.7 || !clearAt(x, z, 2.1) || Math.hypot(x - fx - 1.6, z - fz + 2) < 3) continue; const s = .65 + r() * .55; this.trunk.push({ x, z, y: height(x, z) - .1, r: r() * 6.28, s, rx: (r() - .5) * .1, rz: (r() - .5) * .1, c: new THREE.Color().setHSL(.2 + r() * .1, .05, .55 + r() * .4) }); block(x, z, .62 * s); }
     const spots = FIELDS.map((f) => f.at); for (let i = 0; i < 15000; i++) { const x = (r() - .5) * 420, z = (r() - .5) * 420, d = Math.hypot(x, z); if (d > 208 || d < 24) continue; const w = spots.map((_, k) => weight(k, x, z)), edge = ss(EDGE - 14, EDGE + 2, d), hub = Math.max(0, 1 - w.reduce((a, b) => a + b, 0)); const dn = Math.max(edge * .8, w[0] * .13 + w[3] * .035 + hub * .055 + w[4] * .01 + w[2] * .012); if (r() > dn) continue; if (pathDist(x, z) < 4.2 || (w[4] > .3 && Math.hypot(x - spots[4][0], z - spots[4][1]) < 46) || (w[1] > .4 && !edge) || (w[3] > .3 && Math.hypot(x - spots[3][0], z - spots[3][1]) < 36 && !edge) || height(x, z) < WATER + .05) continue; if (!clearAt(x, z, 1.7)) continue;
       const t = r(), sn = w[3], o = { x, z, y: height(x, z) - .15, r: r() * 6.28, c: new THREE.Color().setHSL(.2 + r() * .1, .05, .5 + r() * .4 + sn * .5), sn };
       if (w[0] > .3 && t < .6 && !edge) { o.s = 1.8 + r() * 2; o.y -= .15; this.bush.push(o); } else { o.s = (edge > .5 ? 15 : 10) + r() * 8; o.k = t < .62 ? 1 : t < .8 ? 0 : t < .95 || sn > .2 ? 2 : 3; this.list.push(o); block(x, z, .35); } }
@@ -132,6 +139,8 @@ export class Land {
     const T = new Tree(), hr2 = rng(8); for (const o of HEADS) { const y = height(o.tx, o.tz), gy = height(o.x, o.z) + BOUGH, dx = (o.x - o.tx) / 3.4, dz = (o.z - o.tz) / 3.4, q = (d, h, s = 0) => P3(o.tx + dx * d - dz * s, h, o.tz + dz * d + dx * s); T.limb([q(0, y - .4), q(.1, y + 4, .1), q(-.1, y + 9), q(.1, y + 16), q(0, y + 26)], .62, .22, 24, 16, 1);
       const cv = T.limb([q(-.1, gy - 1.5), q(1.1, gy - .75, .1), q(2.3, gy - .1, -.1), q(3.4, gy), q(4.8, gy + .15, .3), q(6.4, gy + .9, .1)], .34, .05, 20, 10); for (const e of [-.22, 0, .2]) { const g = new THREE.TorusGeometry(.215 - e * .1, .055, 6, 14); g.applyMatrix4(new THREE.Matrix4().compose(q(3.4 + e, gy + e * .1), new THREE.Quaternion().setFromUnitVectors(P3(0, 0, 1), P3(dx + e, .15, dz).normalize()), P3(1, 1, 1))); T.add(T.w, g); }
       for (let i = 0; i < 16; i++) T.leaf(cv.getPointAt(.68 + .32 * hr2()), 1.1 + hr2() * .7, hr2); for (let k = 0; k < 8; k++) { const a = k * 2.4 + hr2(), h = y + 5.2 + k * 1.5, l = 2.2 + hr2() * 2.4, c = Math.cos(a), s = Math.sin(a); if (k < 3 && c * dx + s * dz > .2) continue; const b = T.limb([P3(o.tx, h, o.tz), P3(o.tx + c * l * .5, h + .7, o.tz + s * l * .5), P3(o.tx + c * l, h + .9, o.tz + s * l)], .15, .03, 6, 6); for (let i = 0; i < 9; i++) T.leaf(b.getPointAt(.35 + .65 * hr2()), 1.4 + hr2() * .8, hr2); } }
+    for (const o of STUMPS) { const y = height(o.x, o.z), k = o.s; T.limb([P3(o.x, y - .3, o.z), P3(o.x, y + .1, o.z), P3(o.x, o.y, o.z)], .42 * k, .37 * k, 8, 18, .55); }
+    { const g = new THREE.CircleGeometry(.4, 28).rotateX(-Math.PI / 2), m = new THREE.InstancedMesh(g, tri(A.oak, A.oak_n, .9, { vc: false, bump: .3, dirt: .35 }), STUMPS.length); m.material.color.set(0xb79a6c); m.frustumCulled = false; STUMPS.forEach((o, i) => m.setMatrixAt(i, new THREE.Matrix4().compose(P3(o.x, o.y + .004, o.z), new THREE.Quaternion(), P3(o.s, 1, o.s)))); this.scene.add(m); }
     T.done().forEach((g, i) => this.scene.add(new THREE.Mesh(g, i ? al : ob))); this.tick = 0;
   }
   refresh(p) {

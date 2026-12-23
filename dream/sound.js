@@ -1,12 +1,12 @@
 // 音はすべて合成。森のざわめきと、石がこすれる低い軋み。
 let c, out, wet, nb, bed, low;
-const n = () => c.currentTime;
+const n = () => snd.clock ? snd.clock() : c.currentTime; // clock は動画の書き出し用
 function noise(t, d, v, f, q, type = 'bandpass', dest = out, f2 = f) { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + d); b.Q.value = q; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d * .25); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t + d + .05); s.onended = () => g.disconnect(); }
 function osc(t, d, v, f, f2, type = 'sine', dest = out, at = .2) { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d * at); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(dest); o.start(t); o.stop(t + d + .05); o.onended = () => g.disconnect(); }
-function pan(p, v) { const g = c.createGain(), s = c.createStereoPanner(); s.pan.value = Math.max(-1, Math.min(1, p)); g.gain.value = v; g.connect(s); s.connect(out); s.connect(wet); setTimeout(() => s.disconnect(), 7000); return g; }
+function pan(p, v) { const g = c.createGain(), s = c.createStereoPanner(); s.pan.value = Math.max(-1, Math.min(1, p)); g.gain.value = v; g.connect(s); s.connect(out); s.connect(wet); if (!snd.clock) setTimeout(() => s.disconnect(), 7000); return g; }
 export const snd = {
   muted: false,
-  start() { if (c) return c.resume(); const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; c = new AC(); c.resume(); const cp = c.createDynamicsCompressor(); cp.connect(c.destination); out = c.createGain(); out.gain.value = this.muted ? 0 : .9; out.connect(cp);
+  start(off) { if (c) return c.resume(); const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; c = off || new AC(); if (!off) c.resume(); const cp = c.createDynamicsCompressor(); cp.connect(c.destination); out = c.createGain(); out.gain.value = this.muted ? 0 : .9; out.connect(cp);
     nb = c.createBuffer(1, c.sampleRate * 3, c.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ir = c.createBuffer(2, c.sampleRate * 4, c.sampleRate); for (let k = 0; k < 2; k++) { const b = ir.getChannelData(k); for (let i = 0; i < b.length; i++) b[i] = (Math.random() * 2 - 1) * (1 - i / b.length) ** 3; } wet = c.createConvolver(); wet.buffer = ir; const wg = c.createGain(); wg.gain.value = .45; wet.connect(wg).connect(out);
     bed = c.createGain(); bed.gain.value = .9; bed.connect(out); for (const [f, v, r] of [[300, .05, .07], [1500, .012, .11], [90, .16, .05]]) { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); s.buffer = nb; s.loop = true; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = .5; g.gain.value = v; l.frequency.value = r; lg.gain.value = v * .6; l.connect(lg).connect(g.gain); s.connect(b).connect(g).connect(bed); s.start(); l.start(); }
     low = c.createGain(); low.gain.value = 0; low.connect(out); for (const f of [38, 40.3, 57.2]) { const o = c.createOscillator(), b = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f; b.type = 'lowpass'; b.frequency.value = 170; o.connect(b).connect(low); o.start(); }
@@ -27,5 +27,10 @@ export const snd = {
   creak(p, v) { if (!c) return; const g = pan(p, v), t = n(); osc(t, .9, .2, 210, 168, 'sawtooth', g, .4); osc(t + .1, .8, .12, 431, 390, 'triangle', g, .4); noise(t, .9, .25, 900, 8, 'bandpass', g, 700); },
   chime(p, v) { if (!c) return; const g = pan(p, v), t = n(); [1046, 1318, 1568].forEach((f, i) => osc(t + i * .22, 1.6, .1, f, f * .997, 'sine', g, .02)); },
   pick() { if (!c) return; const t = n(); [523, 659, 784, 1046, 1318].forEach((f, i) => { osc(t + i * .16, 2.6, .09, f, f * .998, 'sine', out, .02); osc(t + i * .16, 2.6, .06, f, f, 'sine', wet, .02); }); },
+  growl(p, v) { if (!c) return; const g = pan(p, v), t = n(); for (const f of [71, 97, 139]) osc(t, 1.6, .2, f * 1.3, f * .8, 'sawtooth', g, .15); noise(t, 1.6, .5, 700, .7, 'bandpass', g, 300); },
+  flick(ok) { if (!c) return; const t = n(); noise(t, .05, .5, 3800, 1.4); noise(t + .05, .03, .4, 5600, 2); if (ok) noise(t + .07, .5, .16, 620, .6, 'bandpass', out, 340); },
+  thud(p, v, metal) { if (!c) return; const g = pan(p, v), t = n(); if (metal) for (const f of [1240, 1873, 2710]) osc(t, .22, .16, f, f * .98, 'triangle', g, .02); noise(t, .13, .8, metal ? 900 : 240, 1, 'bandpass', g, 110); },
+  take() { if (!c) return; const t = n(); noise(t, .1, .22, 1400, .8); noise(t + .07, .07, .12, 2600, 1); },
+  squelch(q) { if (!c) return; const t = n(), v = q ? .25 : .7; noise(t, .5, v, 380, 2.5, 'bandpass', out, 130); noise(t + .22, .35, v * .8, 760, 4, 'bandpass', out, 240); osc(t, 1.4, v * .5, 48, 40, 'sine', out, .1); },
   toggle() { this.muted = !this.muted; if (out) out.gain.value = this.muted ? 0 : .9; return this.muted; }, suspend() { c?.suspend(); }, resume() { c?.resume(); },
 };
