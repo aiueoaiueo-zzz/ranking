@@ -20,7 +20,7 @@ const game = {
   provoke(h) { if (mode !== 'play' || this.taken || frozen || !h.provoke()) return false; this.taken = h; snd.stone(this.pan(h.base.x, h.base.z), this.calm ? .25 : .8); return true; },
   grab() { if (this.calm) { snd.breath(true); return; } frozen = true; P.speed = 0; free(); { snd.roar(); snd.shriek(); this.punch = 1.2; navigator.vibrate?.([60, 30, 200]); } },
   // ひまわり畑から呼ばれるもの
-  noise(x, z) { sun?.noise(x, z, P); }, struck(o) { return sun?.struck(o, P); }, hold() { frozen = true; P.speed = 0; free(); },
+  noise(x, z) { sun?.noise(x, z, P); }, struck(o) { return sun?.struck(o, P); }, hold() { frozen = true; P.speed = 0; free(); }, go() { frozen = false; },
   // 食われる。風で火は消える。1.5秒以内に火をつければ助かる
   swallow(h) { eater = h; mode = 'mouth'; used = false; things.lit = false; mouth.enter(cam); snd.squelch(this.calm); snd.mood(this.calm ? .15 : .5); },
 };
@@ -31,7 +31,7 @@ function touchAt(x, y, second) {
   if (mode === 'mouth') { if (!used && things.lighter) { used = things.flick(); if (used) { snd.squelch(game.calm); if (!game.calm) snd.shriek(); game.punch = game.calm ? .3 : 1; } } return; }
   if (mode !== 'play' || frozen) return; if (second) { things.flick(); return; } cam.updateMatrixWorld(); ray.setFromCamera({ x, y }, cam); const R = ray.ray;
   if (things.lighter && touch) { const p = things.lighter.g.getWorldPosition(V(0, 0, 0)).project(cam); if (Math.abs(p.x - x) * cam.aspect < .26 && Math.abs(p.y - y) < .26) { things.flick(); return; } }
-  const o = things.aim(R, 2.7); if (o && things.take(o)) return; if (sun && !things.held) { const f = sun.reach(R, P); if (f && sun.pluck(f, P, game)) return; } let h = null; for (const q of heads) { if (q.away || q.pos.distanceTo(P.pos) > 5.2) continue; if (R.distanceSqToPoint(q.pos) < 2.4) h = q; }
+  const o = things.aim(R, 2.7); if (o && things.take(o)) return; if (sun && !things.held) { if (sun.touch(R, P, game)) return; } let h = null; for (const q of heads) { if (q.away || q.pos.distanceTo(P.pos) > 5.2) continue; if (R.distanceSqToPoint(q.pos) < 2.4) h = q; }
   if (h) { if (things.lit) { game.provoke(h); return; } if (!things.held) { h.stir = 3; snd.thud(0, .25, false); if (++h.poke > 2) game.provoke(h); return; } }
   if (things.held) things.throwIt(R); else if (things.lighter && touch) things.flick();
 }
@@ -39,7 +39,7 @@ function play(dt) {
   let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x, mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } if (frozen) mx = mz = 0;
   const run = keys.ShiftLeft || keys.ShiftRight || joy.run, slow = sun ? sun.slow : game.taken?.state === 'reach' ? .45 : 1, sp = (run ? 5.2 : 2.4) * slow, s = Math.sin(P.yaw), c = Math.cos(P.yaw), a = 1 - Math.exp(-(frozen ? 14 : 7) * dt); vx += ((mx * c + mz * s) * sp - vx) * a; vz += ((-mx * s + mz * c) * sp - vz) * a;
   const x0 = P.pos.x, z0 = P.pos.z; P.pos.x += vx * dt; P.pos.z += vz * dt; collide(P.pos, .3); const d = Math.min(1, Math.hypot(P.pos.x - x0, P.pos.z - z0)); P.speed += (Math.min(6, d / dt) - P.speed) * (1 - Math.exp(-12 * dt)); P.bob += d; sd += d; if (sd > (run ? 1.5 : .85)) { sd = 0; snd.step(pathDist(P.pos.x, P.pos.z) < 1.1, run); }
-  const gy = height(P.pos.x, P.pos.z) + 1.6; P.pos.y += (gy - P.pos.y) * (1 - Math.exp(-10 * dt)); P.fwd.set(-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch)); { const h = game.taken, S = h?.state, F = V(P.fwd.x, 0, P.fwd.z).normalize(); // のびてくる顔を、見上げていても見失わない
+  if (sun) sun.walk(dt, P, mx * c + mz * s, -mx * s + mz * c, run, game); else { const gy = height(P.pos.x, P.pos.z) + 1.6; P.pos.y += (gy - P.pos.y) * (1 - Math.exp(-10 * dt)); } P.fwd.set(-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch)); { const h = game.taken, S = h?.state, F = V(P.fwd.x, 0, P.fwd.z).normalize(); // のびてくる顔を、見上げていても見失わない
     if (S === 'reach' || S === 'hold') { const q = h.pos.clone().sub(P.pos), g = THREE.MathUtils.clamp(Math.atan2(q.y, Math.max(1, q.dot(F))), -.3, 1.2); P.pitch += THREE.MathUtils.clamp((g - P.pitch) * (1 - Math.exp(-14 * dt)), -4 * dt, 4 * dt); } else if (frozen && !sun) P.pitch += (.04 - P.pitch) * (1 - Math.exp(-8 * dt)); }
   // ステージの外へ出ようとすると、霧の中から番人が下りてくる
   const ox = P.pos.x - FX, oz = P.pos.z - FZ, R = Math.hypot(ox, oz); if (R > STAGE.r && sun) sun.edge(P, ox / R, oz / R); else if (R > STAGE.r && guard.away && !game.taken) { guard.appear(P, P.pos.x + ox / R * 8, P.pos.z + oz / R * 8); game.taken = guard; snd.stone(game.pan(guard.base.x, guard.base.z), game.calm ? .25 : .9); } if (R > STAGE.r + 9) { P.pos.x = FX + ox / R * (STAGE.r + 9); P.pos.z = FZ + oz / R * (STAGE.r + 9); }

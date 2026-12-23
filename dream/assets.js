@@ -37,9 +37,9 @@ export function skin(o = {}) {
   m.customProgramCacheKey = () => 'skin' + (o.tint || '') + (o.dry || '') + (o.key || '');
   m.onBeforeCompile = (s) => {
     s.uniforms.pT = { value: A.plaster }; s.uniforms.pN = { value: A.plaster_n }; if (o.uniforms) Object.assign(s.uniforms, o.uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (o.normal || '')).replace('#include <common>', '#include <common>\n' + (o.head || '') + '\nattribute vec3 rest;attribute vec3 restN;attribute vec4 info;varying vec3 vR,vRN;varying vec4 vI;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=rest;vRN=restN;vI=info;' + (o.begin || ''));
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (o.head || '') + '\nattribute vec3 rest;attribute vec3 restN;attribute vec4 info;varying vec3 vR,vRN;varying vec4 vI;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=rest;vRN=restN;vI=info;' + (o.begin || ''));
     s.fragmentShader = (o.lite ? '#define LITE\n' : '') + s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform mat3 normalMatrix;uniform sampler2D pT,pN;varying vec3 vR,vRN;varying vec4 vI;vec3 tw,pl;float cav,part;
+      uniform mat3 normalMatrix;uniform sampler2D pT,pN;varying vec3 vR,vRN;varying vec4 vI;vec3 tw,pl;float cav,part;${o.fhead || ''}
       vec3 tri(sampler2D t,float s){
       #ifdef LITE
       return vec3(.78,.35,.62);
@@ -53,8 +53,8 @@ export function skin(o = {}) {
       c=mix(c,vec3(.20,.24,.13),smoothstep(.55,1.,rn.y*.7+pl.g*.5)*smoothstep(.75,1.15,vR.y)*.3);
       c=mix(c,c*vec3(1.05,.56,.55),vI.y*.95);
       if(part>.5)c=part>1.5?mix(vec3(.50,.43,.30),vec3(.68,.62,.48),p2.r)*(.35+cav*.8):vec3(.15,.035,.035)*(.6+p2.r*.6);
-      c*=mix(.32,1.,smoothstep(.05,.85,cav));if(part>2.5)c=vec3(.02,.014,.012);diffuseColor.rgb*=c;${o.tint ? `diffuseColor.rgb*=vec3(${o.tint});` : ''}`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=part>2.5?.08:part>.5?${o.dry ? '.85' : '.28'}:clamp(pl.b*.95+.05,.36,.9)-drip*.12;`)
+      c*=mix(.32,1.,smoothstep(.05,.85,cav));if(part>2.5)c=vec3(.02,.014,.012);diffuseColor.rgb*=c;${o.tint ? `diffuseColor.rgb*=vec3(${o.tint});` : ''}${o.color || ''}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=part>2.5?.08:part>.5?${o.dry ? '.85' : '.28'}:clamp(pl.b*.95+.05,.36,.9)-drip*.12;${o.rough || ''}`)
       .replace('#include <normal_fragment_maps>', o.lite ? '' : `if(part<.5){vec2 a=(texture2D(pN,vR.zy*.62).xy*2.-1.)*tw.x,b=(texture2D(pN,vR.xz*.62+.37).xy*2.-1.)*tw.y,d=(texture2D(pN,vR.xy*.62+.71).xy*2.-1.)*tw.z;
         vec2 a2=(texture2D(pN,vR.zy*2.3).xy*2.-1.)*tw.x,d2=(texture2D(pN,vR.xy*2.3+.71).xy*2.-1.)*tw.z;
         vec3 o=vec3(b.x+d.x+d2.x*.45,a.y+d.y+(a2.y+d2.y)*.45,a.x+b.y+a2.x*.45);normal=normalize(normal+normalMatrix*o*.55${o.dry ? '/length(normalMatrix[0])' : ''});}`)

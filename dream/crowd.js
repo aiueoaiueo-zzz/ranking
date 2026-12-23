@@ -1,34 +1,25 @@
 import * as THREE from 'three';
 import { A, Build, skin } from './assets.js';
-// 畑に生える頭。ふだんはただの頭。割れると、顔が花びらになって開き、中に歯が種のように並ぶ
-const K = 6, ZC = -.04, CY = -.12, RX = .66, RY = .84; // 花びらの枚数、割れる面、中心、ふち
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const wave = (a, r) => a + .16 * Math.sin(r * 9 + a * 2) + .05 * Math.sin(r * 31);
-export function splitHead(name, lod) {
-  const src = A.crowd[name + lod], o = { p: [], n: [], i: [], f: [], ix: [] }, key = new Map();
-  const vert = (p, n, inf, fl) => { o.p.push(...p); o.n.push(...n); o.i.push(...inf); o.f.push(...fl); return o.p.length / 3 - 1; };
-  const sector = (x, y) => { const X = x / RX, Y = (y - CY) / RY, r = Math.hypot(X, Y); let a = wave(Math.atan2(Y, X), r) + Math.PI / 2 + Math.PI / K; a = (a / 6.28318 % 1 + 1) % 1; return Math.min(K - 1, Math.floor(a * K)); }, mid = (s) => s / K * 6.28318 - Math.PI / 2;
-  const { P, N, I, F } = src, at = (a, i, k) => [a[i * k], a[i * k + 1], a[i * k + 2]];
-  const emit = (i, s, inn) => { const k = (s + 1) * 2 + (inn ? 1 : 0) + ':' + i; if (key.has(k)) return key.get(k); const p = at(P, i, 3), n = at(N, i, 3), a = mid(s), d = s < 0 ? 0 : Math.max(0, Math.min(1.2, 1 - (Math.cos(a) * p[0] / RX + Math.sin(a) * (p[1] - CY) / RY))); const v = inn ? vert(p.map((c, j) => c - n[j] * .045), n.map((c) => -c), [165, 165, 0, 0], [a, 1, d, s]) : vert(p, n, [I[i * 4], I[i * 4 + 1], 0, 0], [a, s < 0 ? 0 : 1, d, s]); key.set(k, v); return v; };
-  for (let t = 0; t < F.length; t += 3) { const a = F[t], b = F[t + 1], c = F[t + 2], m = [0, 1, 2].map((j) => (P[a * 3 + j] + P[b * 3 + j] + P[c * 3 + j]) / 3), front = m[2] > ZC && Math.hypot(m[0] / RX, (m[1] - CY) / RY) < 1.12, s = front ? sector(m[0], m[1]) : -1; o.ix.push(emit(a, s), emit(b, s), emit(c, s)); if (front) o.ix.push(emit(a, s, 1), emit(c, s, 1), emit(b, s, 1)); }
-  const addGeo = (g, inf, fl) => { const p = g.attributes.position, n = g.attributes.normal, b = o.p.length / 3; for (let i = 0; i < p.count; i++) vert([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], inf, fl); if (g.index) for (const i of g.index.array) o.ix.push(i + b); else for (let i = 0; i < p.count; i++) o.ix.push(i + b); };
-  if (name === 'open') for (const [x, y, z, r] of A.crowdEyes) { const s = sector(x, y), a = mid(s); addGeo(new THREE.SphereGeometry(r * .97, [16, 8, 4][lod], [12, 6, 3][lod]).translate(x, y, z), [255, 0, 240, 0], [a, 1, Math.max(0, 1 - (Math.cos(a) * x / RX + Math.sin(a) * (y - CY) / RY)), s]); }
-  addGeo(new THREE.CircleGeometry(1, [20, 10, 6][lod]).rotateX(Math.PI / 2).scale(.52, 1, .56).translate(0, -.93, -.3), [140, 120, 80, 0], [0, 0, 0, 9]);
-  // 中のくぼみと、うずまきに並ぶ歯
-  { const g = new THREE.CircleGeometry(1, [30, 14, 8][lod], 0, 6.2832), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getY(i)); p.setXYZ(i, p.getX(i) * RX * 1.02, CY + p.getY(i) * RY * 1.02, ZC - .02 - .3 * (1 - r * r)); } g.computeVertexNormals(); addGeo(g, [150, 0, 80, 0], [0, 0, 0, 7]); }
-  const n = [84, 20, 8][lod]; for (let k = 0; k < n; k++) { const a = k * 2.39996, r = Math.sqrt((k + .6) / n) * .93, h = (.17 + .07 * Math.sin(k * 5.1)) * (lod === 2 ? 1.7 : 1), w = .052 * Math.sqrt(84 / n) * (lod ? .8 : 1), g = new THREE.CylinderGeometry(w * .35, w, h, [5, 3, 3][lod], 1, true).translate(0, h / 2, 0), dir = V(-Math.cos(a) * r * .55, -Math.sin(a) * r * .55, 1).normalize(); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir)).translate(Math.cos(a) * r * RX, CY + Math.sin(a) * r * RY, ZC - .05 - .28 * (1 - r * r)); addGeo(g, [215, 0, 160, 0], [a, 2, r, 8]); }
-  const g = new THREE.BufferGeometry(), f = (a, k) => new THREE.Float32BufferAttribute(a, k); g.setAttribute('position', f(o.p, 3)); g.setAttribute('normal', f(o.n, 3)); g.setAttribute('rest', g.attributes.position); g.setAttribute('restN', g.attributes.normal); g.setAttribute('info', new THREE.BufferAttribute(new Uint8Array(o.i), 4, true)); g.setAttribute('fl', f(o.f, 4)); g.setIndex(o.ix); return g;
+// 畑に生える頭。ふだんは目を閉じている。開くと黒い目があり、赤い涙を流す
+export function crowdHead(name, lod) {
+  const { P, N, I, F } = A.crowd[name + lod], o = { p: [...P], n: [...N], i: [...I], ix: [...F] };
+  const add = (g, inf) => { const b = o.p.length / 3; o.p.push(...g.attributes.position.array); o.n.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) o.i.push(...inf); for (const i of g.index.array) o.ix.push(i + b); };
+  if (name === 'open') for (const [x, y, z, r] of A.crowdEyes) add(new THREE.SphereGeometry(r * .97, [16, 8, 4][lod], [12, 6, 3][lod]).translate(x, y, z), [255, 0, 240, 0]);
+  add(new THREE.CircleGeometry(1, [20, 10, 6][lod]).rotateX(Math.PI / 2).scale(.52, 1, .56).translate(0, -.93, -.3), [140, 120, 80, 0]); // 首の切り口
+  const g = new THREE.BufferGeometry(), f = (a, k) => new THREE.Float32BufferAttribute(a, k); g.setAttribute('position', f(o.p, 3)); g.setAttribute('normal', f(o.n, 3)); g.setAttribute('rest', g.attributes.position); g.setAttribute('restN', g.attributes.normal); g.setAttribute('info', new THREE.BufferAttribute(new Uint8Array(o.i), 4, true)); g.setIndex(o.ix); return g;
 }
 // 太陽だと思われている大きな頭。口が開く
 export function sunHead() { const s = A.crowd.sun, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.N, 3)); g.setAttribute('rest', g.attributes.position); g.setAttribute('restN', g.attributes.normal); g.setAttribute('info', new THREE.BufferAttribute(s.I, 4, true)); g.setIndex(new THREE.BufferAttribute(s.F, 1)); g.morphTargetsRelative = true; g.morphAttributes.position = [new THREE.BufferAttribute(s.J, 3)]; return g; }
-// op=0 で閉じた頭、1で満開
-export function splitSkin(u, lite) {
-  return skin({ tint: '1.1,.80,.60', uniforms: u ? { op: u } : null, lite, dry: 1, key: u ? 'one' : lite ? 'far' : 'crowd', side: THREE.DoubleSide,
-    head: `attribute vec4 fl;${u ? 'uniform float op;' : 'attribute float iOp;'}
-      vec3 flip(vec3 v,float a,float w){vec2 rd=vec2(cos(a),sin(a));float r=dot(v.xy,rd),z=v.z,c=cos(w),s=sin(w);return vec3(v.xy+rd*(r*c+z*s-r),-r*s+z*c);}`,
-    normal: `float OP=${u ? 'op' : 'iOp'};float fw=OP*(1.75+.95*fl.z+.22*sin(fl.w*2.3+1.));vec3 hg=vec3(cos(fl.x)*${RX.toFixed(2)},${CY.toFixed(2)}+sin(fl.x)*${RY.toFixed(2)},${ZC.toFixed(2)});
-      if(fl.y>.5&&fl.y<1.5)objectNormal=flip(objectNormal,fl.x,fw);`,
-    begin: 'if(fl.y>.5&&fl.y<1.5)transformed=hg+flip(position-hg,fl.x,fw)*(1.+OP*.28*fl.z);else if(fl.y>1.5)transformed.z+=(OP-1.)*.12;' });
+// 赤い涙。0 で乾いた顔、1 であごまで流れきる。u があれば1体用、なければ群れ用（個体ごとの属性 iOp）
+export function tearSkin(u, lite, shut) {
+  const [ex, ey] = A.crowdEyes[0].map((v) => Math.abs(v).toFixed(3)), S = [[-.075, .021, 1, 1.3], [.012, .03, 1.15, 0], [.082, .016, .72, 2.6], [-.03, .013, .85, 4.1]]; // 横のずれ、太さ、速さ、うねり
+  return skin({ tint: '1.1,.80,.60', uniforms: u ? { op: u } : null, lite, dry: 1, key: shut ? 'shut' : u ? 'one' : lite ? 'far' : 'crowd', side: THREE.DoubleSide,
+    head: `varying float vT;${u ? 'uniform float op;' : 'attribute float iOp;'}`, begin: `vT=${u ? 'op' : 'iOp'};`, fhead: 'varying float vT;float wet=0.;',
+    color: `if(vT>.01&&vR.z>0.){float ax=abs(vR.x),sg=vR.x<0.?-1.:1.,dy=-${ey}-vR.y-.05;
+      ${S.map(([x, w, v, h]) => `{float L=vT*${(v * .95).toFixed(3)},cx=${ex}+(${x.toFixed(3)})+.016*sin(dy*11.+${h.toFixed(1)}+sg*1.7)+dy*${(x * .5).toFixed(3)},hw=${w.toFixed(3)}*(1.-.35*dy)*(1.+.25*sin(dy*23.+sg))+.012*exp(-pow((dy-L+.02)/.03,2.));wet=max(wet,smoothstep(hw,hw*.55,abs(ax-cx))*step(0.,dy)*smoothstep(L,L-.02,dy));}`).join('\n')}
+      vec2 q=vec2((ax-${ex})/.165,(vR.y+${ey}${shut ? '+.055)/.028' : ')/.085'});wet=max(wet,smoothstep(1.15,.8,length(q))*smoothstep(0.,.25,vT)*(part>2.5?.35:.9));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.004,.008),wet*.95);}`,
+    rough: 'roughnessFactor=mix(roughnessFactor,.16,wet);' });
 }
 // 地面から伸びる、すじばった首
 export function neck(low) {
@@ -42,3 +33,14 @@ export function neck(low) {
 }
 // 視界のふちにめくれてくる、自分の皮膚
 export function flap() { const g = new THREE.PlaneGeometry(.62, 1, 9, 14).translate(0, .5, 0), p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const u = p.getY(i), x = p.getX(i), e = Math.max(.02, 1 - u ** 2.2) ** .6; p.setXYZ(i, x * e * (1 + .13 * Math.sin(u * 23 + x * 9)), u + .05 * Math.sin(x * 26) * u, .12 * Math.sin(u * 3) - Math.abs(x) * .35 + .025 * Math.sin(x * 40 + u * 6) + .1 * Math.max(0, u - .7)); const r = Math.max(0, (u - .5) * 1.5 + Math.abs(x) - .1), k = .75 + .25 * Math.sin(x * 40 + u * 6); c.push(k * (.86 + .1 * r), k * (.62 - .3 * r), k * (.46 - .22 * r)); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g; }
+// 大きな首から張り出す、足場になる葉。めくれた皮膚。+z へのびる
+export function leaf(L, W, sd) {
+  const U = 28, S = 14, p = [], c = [], ix = [], C0 = new THREE.Color(0xc4a288), C1 = new THREE.Color(0x7a3c30), q = new THREE.Color();
+  for (let k = 0; k < 2; k++) for (let i = 0; i <= U; i++) for (let j = 0; j <= S; j++) {
+    const u = i / U, v = j / S * 2 - 1, e = Math.abs(v), rag = 1 + .07 * Math.sin(u * 31 + sd + Math.sign(v) * 2) + .05 * Math.sin(u * 67 + sd * 3), w = Math.max(.1, W / 2 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, .06 + u * .94)))) * rag), z = u * L * (1 - .1 * e * e * u + .03 * Math.sin(v * 13 + sd) * u);
+    const y = -.32 * (1 - Math.min(1, u / .22)) ** 2 - 7 * L * Math.max(0, u - .82) ** 2 + .1 * Math.max(0, e - .7) / .3 * Math.sin(u * 9 + sd) + .012 * Math.sin(v * 17 + u * 5) + .02 * Math.exp(-((v / .1) ** 2)), t = k ? (.05 + .2 * (1 - u) ** 4) * (1 - e ** 3) : 0;
+    p.push(v * w, y - t, z); const r = Math.min(1, Math.max(0, e - .72) * 2.6 + Math.max(0, u - .86) * 4 + (k ? .55 : 0) + .16 * Math.sin(v * 17 + u * 5) ** 2); q.copy(C0).lerp(C1, r); c.push(q.r, q.g, q.b);
+    if (i < U && j < S) { const o = k * (U + 1) * (S + 1) + i * (S + 1) + j, n = o + S + 1; if (k) ix.push(o, o + 1, n, n, o + 1, n + 1); else ix.push(o, n, o + 1, o + 1, n, n + 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
