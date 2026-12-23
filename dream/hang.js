@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { A, skin, eyeMat } from './assets.js';
-import { height } from './land.js';
+import { height, BOUGH } from './land.js';
 import { snd } from './sound.js';
 // 森: 霧の上の枝から、蔓でぶら下がって実る逆さの顔。蔓は枝と顔をつなぐ曲線として毎フレーム作る。
 export const SIZE = 1.75;
@@ -18,7 +18,7 @@ export function assign(list) { const s = [...list].sort((a, b) => a.dist - b.dis
 
 export class Sleeper {
   constructor(scene, i, x, z, yaw, tall) {
-    const gy = height(x, z); this.i = i; this.z0 = z; this.base = V(x, gy + 17, z); this.yaw0 = yaw; this.home = V(x, gy + tall, z);
+    const gy = height(x, z); this.i = i; this.z0 = z; this.base = V(x, gy + BOUGH, z); this.yaw0 = yaw; this.home = V(x, gy + tall, z);
     this.low = new THREE.Mesh(A.headLow, mSkin); this.low.scale.setScalar(SIZE); scene.add(this.low);
     const g = this.ng = new THREE.BufferGeometry(), n = (RS + 1) * (SEG + 1), rest = new Float32Array(n * 3), rn = new Float32Array(n * 3), inf = new Uint8Array(n * 4), ix = [];
     for (let s = 0; s <= SEG; s++) for (let k = 0; k <= RS; k++) { const a = k / RS * Math.PI * 2, o = (s * (RS + 1) + k), t = s / SEG; rest.set([Math.cos(a) * .3 + i * 3.7, t * 9, Math.sin(a) * .3], o * 3); rn.set([Math.cos(a), 0, Math.sin(a)], o * 3); inf[o * 4] = 255 * (.28 + .4 * Math.max(0, (t - .75) * 4)); if (s < SEG && k < RS) ix.push(o, o + RS + 1, o + 1, o + 1, o + RS + 1, o + RS + 2); }
@@ -45,7 +45,7 @@ export class Sleeper {
       if (this.dist > 13) this.set('back');
     } else if (S === 'grin') { look = face = true; w.smile = 1; w.blink = Math.min(1, .25 + this.t * .12); w.jaw = .04; goal.copy(this.pos); if (this.t > 2.8) this.set('back'); }
     else if (S === 'rage') { look = face = true; qk = 7; w.blink = 0; w.wide = .5; w.rage = 1; w.jaw = 1; goal.copy(this.pos); if (this.t > .75) this.set('lunge'); }
-    else if (S === 'lunge') { look = face = true; qk = 8; pk = 7; w.blink = 0; w.rage = 1; w.jaw = 1.25; const d = to.clone().setY(0).normalize(); goal.copy(P.pos).addScaledVector(d, .3); goal.z -= nz; goal.y -= .1; const miss = !game.learned; if (miss) goal.copy(P.pos).addScaledVector(d, -2.7).setZ(P.pos.z - d.z * 2.7 - nz); if (this.t > .55 && miss) { game.learned = true; this.set('back'); snd.stone(1); } else if (!miss && (me.distanceTo(P.pos) < 1.35 || this.t > .6)) { if (this.dist < 11) game.swallow(this); else this.set('back'); } }
+    else if (S === 'lunge') { look = face = true; qk = 8; pk = 7; w.blink = 0; w.rage = 1; w.jaw = 1.25; const d = to.clone().setY(0).normalize(); goal.copy(P.pos).addScaledVector(d, .3); goal.z -= nz; goal.y -= .1; if ((me.distanceTo(P.pos) < 1.35 || this.t > .6)) { if (this.dist < 11) game.swallow(this); else this.set('back'); } }
     else if (S === 'back') { pk = .75; w.blink = Math.min(1, this.t * .4); if (this.t > 5) this.set('sleep'); }
     // 頭の位置と向き
     this.sp = damp(this.sp, pk, 2.5, dt); this.pos.x = damp(this.pos.x, goal.x, this.sp * 1.6, dt); this.pos.y = damp(this.pos.y, goal.y, this.sp * 1.6, dt); this.pos.z = damp(this.pos.z, goal.z, this.sp * 1.6, dt);

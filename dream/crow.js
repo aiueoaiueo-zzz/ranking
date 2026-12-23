@@ -45,14 +45,14 @@ export class Crows {
     const gz = this.giant, seenG = this.seen(gz, P, 0); if (!seenG) { const a = Math.atan2(P.pos.x - gz.x, P.pos.z - gz.z) - gz.yaw; gz.hy = Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(a), Math.cos(a)))); gz.h.rotation.set(.42, gz.hy, gz.hz * .5); }
     this.rest -= dt; let ten = 0, step = false; const act = this.l.filter((o) => o.d < 26).sort((a, b) => a.d - b.d).slice(0, 3 + game.found);
     for (const o of act) {
-      const see = this.seen(o, P, 1), stop = game.calm ? 6.5 : 1.25; if (!see && o.unseen > .25 && this.rest <= 0 && o.d > stop && w > .35) { const dx = P.pos.x - o.x, dz = P.pos.z - o.z, sp = (game.calm ? .9 : 1.9 + game.found * .12) * dt; const nx = o.x + dx / o.d * sp, nz = o.z + dz / o.d * sp; if (!this.l.some((q) => q !== o && Math.hypot(q.x - nx, q.z - nz) < 1.6)) { o.x = nx; o.z = nz; o.moved += sp; step = true; } const a = Math.atan2(dx, dz) - o.yaw; o.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 3); o.hy = 0; o.hz = Math.sin(o.moved * 1.9 + o.x0) * .42; o.pose(); }
+      const see = this.seen(o, P, 1), stop = game.calm ? 6.5 : 1.25; if (!see && o.unseen > .25 && this.rest <= 0 && o.d > stop && w > .35) { const dx = P.pos.x - o.x, dz = P.pos.z - o.z, sp = (game.calm ? .9 : 1.5 + game.found * .08) * dt; const nx = o.x + dx / o.d * sp, nz = o.z + dz / o.d * sp; if (!this.l.some((q) => q !== o && Math.hypot(q.x - nx, q.z - nz) < 1.6)) { o.x = nx; o.z = nz; o.moved += sp; step = true; } const a = Math.atan2(dx, dz) - o.yaw; o.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 3); o.hy = 0; o.hz = Math.sin(o.moved * 1.9 + o.x0) * .42; o.pose(); }
       o.unseen = see ? 0 : (o.unseen || 0) + dt; if (o.moved > .5) ten = Math.max(ten, .75 * Math.max(0, 1 - o.d / 13));
       if (!game.calm && !see && o.moved > 1 && o.d < 1.45) { game.catch('crow', o); return 1; }
     }
     if ((this.snd -= dt) < 0 && step) { const o = act[0]; snd.rustle(game.pan(o.x, o.z), .28 * Math.max(.15, 1 - o.d / 20), 1100); this.snd = .75; }
     return ten;
   }
-  seen(o, P, y) { const dx = o.x - P.pos.x, dz = o.z - P.pos.z, d = Math.hypot(dx, dz) || 1, f = Math.hypot(P.fwd.x, P.fwd.z) || 1; return (dx * P.fwd.x + dz * P.fwd.z) / d / f > Math.cos(P.hfov + .12 + .5 / d) ; }
+  seen(o, P, y) { const dx = o.x - P.pos.x, dz = o.z - P.pos.z, d = Math.hypot(dx, dz) || 1, f = Math.hypot(P.fwd.x, P.fwd.z) || 1; return (dx * P.fwd.x + dz * P.fwd.z) / d / f > Math.cos(Math.max(P.hfov, .72) + .12 + .5 / d) ; }
   grab(o, P) { // 捕まる瞬間: 目の前に顔
     const y = Math.atan2(-P.fwd.x, -P.fwd.z); o.yaw = y; o.x = P.pos.x + Math.sin(y + Math.PI) * .82; o.z = P.pos.z + Math.cos(y + Math.PI) * .82; o.hz = .35; o.pose(); o.g.position.y = P.pos.y - 2.42; o.g.rotation.set(0, y, 0);
   }
