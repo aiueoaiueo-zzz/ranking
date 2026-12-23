@@ -20,7 +20,7 @@ const game = {
   provoke(h) { if (mode !== 'play' || this.taken || frozen || !h.provoke()) return false; this.taken = h; snd.stone(this.pan(h.base.x, h.base.z), this.calm ? .25 : .8); return true; },
   grab() { if (this.calm) { snd.breath(true); return; } frozen = true; P.speed = 0; free(); { snd.roar(); snd.shriek(); this.punch = 1.2; navigator.vibrate?.([60, 30, 200]); } },
   // ひまわり畑から呼ばれるもの
-  noise(x, z) { sun?.noise(x, z, P); }, struck(o) { return sun?.struck(o, P); }, hold() { frozen = true; P.speed = 0; free(); }, go() { frozen = false; },
+  noise(x, z) { sun?.noise(x, z, P); }, struck(o) { return sun?.struck(o, P, game); }, hold() { frozen = true; P.speed = 0; free(); }, go() { frozen = false; },
   // 食われる。風で火は消える。1.5秒以内に火をつければ助かる
   swallow(h) { eater = h; mode = 'mouth'; used = false; things.lit = false; mouth.enter(cam); snd.squelch(this.calm); snd.mood(this.calm ? .15 : .5); },
 };
