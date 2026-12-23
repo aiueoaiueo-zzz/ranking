@@ -4,7 +4,8 @@ import { rng } from './land.js';
 // 口の中。のどのほうを向いて、舌の上にいる。
 const Y0 = 400, V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Mouth {
-  constructor(scene, boot) {
+  constructor(scene) {
+    this.scene = scene; this.hidden = [];
     this.g = new THREE.Group(); this.g.position.y = Y0; this.g.visible = false; scene.add(this.g); this.u = { mt: { value: 0 } }; const r = rng(3), D = THREE.DoubleSide;
     const wet = (rough) => { const m = tri(A.plaster, A.plaster_n, .9, { rough, side: D, bump: .9, dirt: .25, head: 'uniform float mt;', vs: 'vec3 vsP=position+normal*(sin(position.z*3.2+mt*5.)*.022+sin(position.x*9.+position.z*7.+mt*3.)*.007);' }); m.userData.u = this.u; m.customProgramCacheKey = () => 'wet'; return m; };
     // 頬・上あご・のど
@@ -14,11 +15,11 @@ export class Mouth {
     { const b = new Build(); b.tube([[0, .42, -2.05], [0, .2, -2.08], [.01, .02, -2.05], [0, -.05, -2.04]], (t) => .05 + .05 * t - (t > .92 ? (t - .92) * .9 : 0), 0xa8444a, 16, 14); this.uv = new THREE.Mesh(b.done(), wet(.25)); this.g.add(this.uv); }
     // 奥歯の列
     this.teeth = [1, -1].map((up) => { const b = new Build(); for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const z = .55 - k * .235, w = .1 + Math.min(k, 6) * .006, g = new THREE.SphereGeometry(1, 16, 12), p = g.attributes.position, f = (v, e) => Math.sign(v) * Math.abs(v) ** e; for (let i = 0; i < p.count; i++) { const x = f(p.getX(i), .5), y = f(p.getY(i), .55), q = f(p.getZ(i), .5); p.setXYZ(i, x * w * .95, y * .19 - (y * up < -.5 ? up * -.03 * Math.cos(x * 5) * Math.cos(q * 5) : 0), q * .108); } g.computeVertexNormals(); g.translate(s * (.7 - k * .012 + (r() - .5) * .03), up * .2 + (r() - .5) * .03, z); b.add(g, new THREE.Color(0xc9b78f).multiplyScalar(.65 + r() * .4)); } const m = new THREE.Mesh(b.done(), tri(A.plaster, A.plaster_n, 1.3, { rough: .28, bump: .3, dirt: .7 })); this.g.add(m); return m; });
-    boot.position.set(.1, -.265, -1.25); boot.rotation.set(.25, 2.2, -.35); boot.scale.setScalar(.95); this.g.add(boot);
-    this.dim = new THREE.PointLight(0xc8b0a8, 0, 6, 1.4); this.dim.position.set(0, .15, .8); this.fl = new THREE.PointLight(0xff9d4c, 0, 9, 1.3); this.fl.position.set(-.22, -.05, -.45); this.g.add(this.dim, this.fl);
+    // 明かりは常にシーンに置く。数が変わると、全部の描画プログラムが作り直されて固まるため
+    this.dim = new THREE.PointLight(0xc8b0a8, 0, 6, 1.4); this.dim.position.set(0, Y0 + .15, .8); this.fl = new THREE.PointLight(0xff9d4c, 0, 9, 1.3); this.fl.position.set(-.22, Y0 - .05, -.45); scene.add(this.dim, this.fl);
   }
-  enter() { this.t = 0; this.lit = 0; this.g.visible = true; }
-  leave() { this.g.visible = false; }
+  enter(cam) { this.t = 0; this.lit = 0; this.g.visible = true; for (const o of this.scene.children) if (o !== this.g && o !== cam && !o.isLight && o.visible) { o.visible = false; this.hidden.push(o); } } // 森は描かない
+  leave() { this.g.visible = false; this.dim.intensity = this.fl.intensity = 0; for (const o of this.hidden) o.visible = true; this.hidden = []; }
   update(dt, lit) { this.t += dt; if (lit) this.lit += dt; const t = this.t, sh = Math.min(1, t / .55), e = sh * sh * (3 - 2 * sh), pain = lit ? Math.min(1, this.lit * 3) : 0; this.u.mt.value += dt * (1 + pain * 3); const gap = .17 * (1 - e) + pain * (.12 + .03 * Math.sin(t * 38)); this.teeth[0].position.y = gap; this.teeth[1].position.y = -gap; this.uv.rotation.x = .25 * Math.sin(t * 7) * (1 + pain); this.dim.intensity = 2.4 * (1 - e * .8) * Math.max(.18, 1 - t * .35); this.fl.intensity = lit ? (3.4 + .8 * Math.sin(t * 31) + .5 * Math.sin(t * 53)) * Math.min(1, this.lit * 8) : 0; }
   view(cam, t, still) { const k = still ? 0 : 1; cam.position.set(.02 * Math.sin(t * 5) * k, Y0 + .02 + .025 * Math.sin(t * 6.3) * k - Math.min(.04, this.t * .03), .3 - this.t * .12); cam.rotation.set(-.1 + .02 * Math.sin(t * 7) * k, .03 * Math.sin(t * 3) * k, .05 * Math.sin(t * 4.1) * k); cam.fov = cam.aspect < 1 ? 88 : 70; cam.updateProjectionMatrix(); }
   light(scene, land) { scene.fog.color.setRGB(.012, .003, .003); scene.fog.near = .16; scene.fog.far = 0; land.hemi.intensity = land.sun.intensity = land.back.intensity = 0; scene.environmentIntensity = .035; land.skyU.lo.value.setRGB(0, 0, 0); land.skyU.hi.value = 0; }

@@ -7,7 +7,7 @@ import { snd } from './sound.js';
 export const RANGE = 11;
 export const SIZE = 1.75;
 const RS = 26, SEG = 64, V = (x, y, z) => new THREE.Vector3(x, y, z), NECK = V(0, -.86, -.27);
-let mSkin, mEye, gEye; const pool = [];
+let mSkin, mEye, gEye; export const MOUTH = V(0, -.6, .5), JAW = 1.45; /* 開いた口の中心（頭の座標） */ const pool = [];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 class Full { // 表情つきの高精細な頭（近くの数体だけが使う）
   constructor(scene) {
@@ -15,7 +15,7 @@ class Full { // 表情つきの高精細な頭（近くの数体だけが使う�
     this.eyes = A.eyes.map(([x, y, z, r]) => { const e = new THREE.Mesh(gEye, mEye); e.position.set(x, y, z - .004); e.scale.setScalar(r * .985); this.g.add(e); return e; }); scene.add(this.g); this.g.visible = false;
   }
 }
-export function setup(scene, n) { pool.length = 0; mSkin = skin(); mEye = eyeMat(); gEye = new THREE.SphereGeometry(1, 48, 32); for (let i = 0; i < n; i++) pool.push(new Full(scene)); }
+export function setup(scene, n) { pool.length = 0; mSkin = skin(); { const p = A.head.attributes.position, f = A.head.attributes.info, j = A.head.morphAttributes.position[1], b = new THREE.Box3(), v = V(); for (let i = 0; i < p.count; i++) if (f.getY(i) > .5) b.expandByPoint(v.set(p.getX(i) + j.getX(i) * JAW, p.getY(i) + j.getY(i) * JAW, p.getZ(i) + j.getZ(i) * JAW)); b.getCenter(MOUTH); MOUTH.z = b.max.z - .04; } mEye = eyeMat(); gEye = new THREE.SphereGeometry(1, 48, 32); for (let i = 0; i < n; i++) pool.push(new Full(scene)); }
 export function assign(list) { const key = (h) => h.state === 'still' ? h.dist : -1, s = list.filter((h) => !h.away).sort((a, b) => key(a) - key(b)), keep = s.slice(0, pool.length); for (const h of list) if (h.full && !keep.includes(h)) { h.full.g.visible = false; h.full.owner = null; h.full = null; } for (const h of keep) if (!h.full && h.dist < 26) { const f = pool.find((p) => !p.owner); if (f) { f.owner = h; h.full = f; f.g.visible = true; } } }
 
 export class Sleeper {
@@ -28,7 +28,7 @@ export class Sleeper {
     this.neck = new THREE.Mesh(g, mSkin); this.neck.frustumCulled = false; scene.add(this.neck);
     this.pos = this.home.clone(); this.q = new THREE.Quaternion(); this.w = { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }; this.eye = V(0, 0, 1); this.off = 0; this.reset();
   }
-  reset() { this.state = 'still'; this.t = 0; this.pos.copy(this.home); this.q.setFromEuler(new THREE.Euler(-.1, this.yaw0, Math.PI + (this.i * 1.7 % 1 - .5) * .3, 'YXZ')); this.q0 = this.q.clone(); Object.assign(this.w, { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }); this.dirty = 2; this.isOpen = false; this.next = 3 + Math.random() * 22; this.roll = Math.random() * 10; this.stir = 0; this.poke = 0; this.heat = 0; }
+  reset() { this.state = 'still'; this.t = 0; this.pos.copy(this.home); this.q.setFromEuler(new THREE.Euler(-.1, this.yaw0, Math.PI + (this.i * 1.7 % 1 - .5) * .3, 'YXZ')); this.q0 = this.q.clone(); Object.assign(this.w, { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }); this.dirty = 2; this.isOpen = false; this.next = 3 + Math.random() * 22; this.roll = Math.random() * 10; this.stir = 0; this.poke = 0; this.heat = 0; this.grow = 1; }
   set(s) { this.state = s; this.t = 0; this.s0 = this.pos.clone(); this.qs = this.q.clone(); }
   provoke() { if (this.state === 'still') { this.set('glare'); return true; } }
   front(P, d, h) { const l = Math.hypot(P.fwd.x, P.fwd.z) || 1; return V(P.pos.x + P.fwd.x / l * d, P.pos.y + h, P.pos.z + P.fwd.z / l * d); }
@@ -43,21 +43,26 @@ export class Sleeper {
         this.heat = near && game.lit && this.pos.distanceTo(P.pos) < 5 ? this.heat + dt : 0; if (this.heat > 1.6) game.provoke(this); } // 火を近づけつづける
     } else if (S === 'glare') { // 目を見開く
       look = true; w.blink = 0; w.wide = Math.min(C ? .8 : 1.7, this.t * 6); wk = C ? 2.5 : 14; bk = C ? 2.5 : 20; if (this.guard) this.pos.y = damp(this.pos.y, this.home.y, 3.2, dt); this.q.slerp(this.facing(P), 1 - Math.exp(-(C ? 1 : 2.4) * dt));
-      if (this.t > (C ? 2.4 : .95)) { if (this.dist < RANGE + 1 || this.guard) { this.set('reach'); game.grab(this); } else { this.set('short'); snd.stone(game.pan(this.base.x, this.base.z), C ? .3 : .9); if (!C) snd.growl(game.pan(this.base.x, this.base.z), .5); } }
+      if (this.t > (C ? 1.4 : .95)) { if (this.dist < RANGE + 1 || this.guard) { this.set('reach'); game.grab(this); } else { this.set('short'); snd.stone(game.pan(this.base.x, this.base.z), C ? .3 : .9); if (!C) snd.growl(game.pan(this.base.x, this.base.z), .5); } }
     } else if (S === 'reach' || S === 'hold' || S === 'gulp') { // 枝がのびて、目の前へ
-      look = true; const T1 = C ? 3 : .3, T2 = C ? 1.1 : .26, T3 = C ? 1 : .2, u = Math.min(1, this.t / (S === 'reach' ? T1 : S === 'hold' ? T2 : T3)), e = C ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3, a = this.front(P, C ? 3.4 : 3, -.42), b = this.front(P, .7, -.95);
-      if (S === 'reach') { const m = this.s0.clone().lerp(a, .5); m.y = Math.max(this.s0.y, a.y) + 1.2; this.pos.set(0, 0, 0).addScaledVector(this.s0, (1 - e) ** 2).addScaledVector(m, 2 * e * (1 - e)).addScaledVector(a, e * e); if (u >= 1) this.set('hold'); } else if (S === 'hold') { this.pos.copy(a); if (u >= 1) this.set('gulp'); } else { this.pos.lerpVectors(this.s0, b, u * u); if (u >= 1) { game.swallow(this); return; } }
-      this.q.slerp(this.facing(P, Math.sin(t * 1.3) * .06), 1 - Math.exp(-(C ? 3 : 16) * dt)); w.blink = 0; w.wide = C ? .5 : 1.7; w.jaw = S === 'reach' ? (C ? .25 : .7) * u : 1.3; w.rage = 0; w.smile = C ? .4 : 0; wk = C ? 2.5 : 22; bk = 20;
+      look = true; const T = { reach: C ? .9 : .3, hold: C ? .25 : .3, gulp: C ? .5 : .32 }[S], u = Math.min(1, this.t / T), e = C ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3;
+      const straight = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, Math.atan2(-P.fwd.x, -P.fwd.z), Math.PI + Math.sin(t * 1.3) * .04, 'YXZ')); this.q.slerp(straight, 1 - Math.exp(-(C ? 7 : 16) * dt)); // 口を真正面に向ける
+      w.blink = 0; w.wide = C ? .5 : 1.7; w.smile = C ? .3 : 0; wk = C ? 6 : 22; bk = 20; w.jaw = S === 'reach' ? (C ? .5 : .8) * u : JAW;
+      // 口の位置を基準に動かす。のびてくる → 口を開ける → 口のほうから、かぶさってくる
+      const far = C ? 2.7 : 2.2, m = MOUTH.clone().multiplyScalar(SIZE * (this.grow = S === 'gulp' ? 1 + .7 * u * u : 1)).applyQuaternion(this.q), mouth = (d, h) => this.front(P, d, h).sub(m);
+      if (S === 'reach') { const g = mouth(far, .75), k = this.s0.clone().lerp(g, .5); k.y = Math.max(this.s0.y, g.y) + 1.2; this.pos.set(0, 0, 0).addScaledVector(this.s0, (1 - e) ** 2).addScaledVector(k, 2 * e * (1 - e)).addScaledVector(g, e * e); if (u >= 1) this.set('hold'); }
+      else if (S === 'hold') { this.pos.copy(mouth(far - .15 * u, .75 - .45 * u * u)); if (u >= 1) this.set('gulp'); } else { const k = u * u * (1.6 - .6 * u); this.pos.copy(mouth(far - .15 - (far + .1) * k, .3 * (1 - Math.min(1, u * 1.7)))); if (u >= 1) { game.swallow(this); return; } }
     } else if (S === 'short') { // 届かない。のびきって、もどる
       look = true; const d = P.pos.clone().sub(this.base).setY(0).normalize(), g = V(this.base.x + d.x * (RANGE - 2.5), P.pos.y + .3, this.base.z + d.z * (RANGE - 2.5)), k = C ? 1.2 : 6; w.blink = 0; w.wide = 1; w.jaw = this.t > .4 ? .9 + .1 * Math.sin(t * 30) : .2; w.rage = C ? 0 : .7; wk = 8; for (const x of ['x', 'y', 'z']) this.pos[x] = damp(this.pos[x], g[x], k, dt); this.q.slerp(this.facing(P), 1 - Math.exp(-5 * dt)); if (this.t > 2.2) this.set('back');
     } else { look = true; w.blink = Math.min(1, .1 + this.t * .22); w.wide = 0; for (const x of ['x', 'y', 'z']) this.pos[x] = damp(this.pos[x], this.home[x], .9, dt); this.q.slerp(this.q0, 1 - Math.exp(-.9 * dt)); if (this.t > 5) { this.state = 'still'; this.next = 6; this.isOpen = false; } }
     for (const k in w) this.w[k] = damp(this.w[k], w[k], k === 'blink' ? bk : wk, dt);
     const g = this.full?.g; this.low.visible = !g && !this.away; this.neck.visible = !this.away; if (this.away) return; const o = g || this.low; o.position.copy(this.pos); o.quaternion.copy(this.q);
-    if (g) { g.visible = true; const m = this.full.m.morphTargetInfluences; m[0] = this.w.blink; m[1] = this.w.jaw; m[2] = this.w.smile; m[3] = this.w.wide; m[4] = this.w.rage; const e = look ? P.pos.clone().sub(this.pos).normalize().applyQuaternion(this.q.clone().invert()) : V(0, -.25, 1); e.z = Math.max(e.z, .35); e.x = Math.max(-.62, Math.min(.62, e.x)); e.y = Math.max(-.4, Math.min(.35, e.y)); this.eye.lerp(e.normalize(), 1 - Math.exp(-7 * dt)); for (const s of this.full.eyes) s.quaternion.setFromUnitVectors(V(0, 0, 1), this.eye.clone().normalize()); }
+    if (g) { g.visible = true; g.scale.setScalar(SIZE * this.grow); const m = this.full.m.morphTargetInfluences; m[0] = this.w.blink; m[1] = this.w.jaw; m[2] = this.w.smile; m[3] = this.w.wide; m[4] = this.w.rage; const e = look ? P.pos.clone().sub(this.pos).normalize().applyQuaternion(this.q.clone().invert()) : V(0, -.25, 1); e.z = Math.max(e.z, .35); e.x = Math.max(-.62, Math.min(.62, e.x)); e.y = Math.max(-.4, Math.min(.35, e.y)); this.eye.lerp(e.normalize(), 1 - Math.exp(-7 * dt)); for (const s of this.full.eyes) s.quaternion.setFromUnitVectors(V(0, 0, 1), this.eye.clone().normalize()); }
     if (this.dist < 32 || this.dirty > 0) { this.dirty--; this.buildNeck(); }
   }
   // 番人: 外へ出ようとする人の前へ、霧の上から下りてくる
   appear(P, x, z) { const y = height(x, z); this.away = false; this.base.set(x, y + 11, z); this.home.set(x, y + 3.4, z); this.yaw0 = Math.atan2(P.pos.x - x, P.pos.z - z); this.reset(); this.pos.y = y + 9; this.dist = 9; this.set('glare'); }
+  mouthAt() { return MOUTH.clone().multiplyScalar(SIZE * this.grow).applyQuaternion(this.q).add(this.pos); }
   buildNeck() {
     const b = this.base, j = NECK.clone().multiplyScalar(SIZE).applyQuaternion(this.q).add(this.pos), up = V(0, 1, 0).applyQuaternion(this.q), reach = Math.max(1.6, j.distanceTo(b)), end = j.clone().addScaledVector(up, .5), c1 = V(b.x, b.y - reach * .34, b.z), c2 = end.clone().addScaledVector(up, -reach * .42).add(V(0, .12 * Math.max(0, reach - 5), 0));
     const P = this.np.array, N = this.nn.array, p = V(), d = V(), n = V(1, 0, 0), bi = V(), pd = null; let o = 0; const Y = V(), X = V(1, 0, 0).applyQuaternion(this.q);

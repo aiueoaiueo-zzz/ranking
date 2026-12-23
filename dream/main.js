@@ -4,7 +4,6 @@ import { Land, FIELDS, STAGE, HEADS, height, pathDist, collide, clearAt, rng } f
 import { Sleeper, setup, assign, RANGE } from './hang.js';
 import { Things } from './things.js';
 import { Mouth } from './mouth.js';
-import { makeItems, WORDS } from './items.js';
 import { Post } from './post.js';
 import { snd } from './sound.js';
 // ステージ1: 森。目的は画面に出さない。
@@ -12,18 +11,17 @@ const $ = (s) => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x
 document.body.classList.toggle('touch', touch); $('#how').innerHTML = touch ? '左をドラッグで歩く（大きく倒すと走る）<br>右をドラッグで見まわす<br>タップで、さわる・使う' : 'WASDで歩く・マウスで見まわす・Shiftで走る<br>左クリックで、さわる・投げる　右クリックかFで、手の中のものを使う';
 const r = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: false, powerPreference: 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .1, 220); cam.rotation.order = 'YXZ'; const post = new Post(r, touch);
 const P = { pos: V(0, 1.6, 5), yaw: 0, pitch: 0, speed: 0, fwd: V(0, 0, -1), bob: 0, hfov: .6 }, keys = {}, joy = { x: 0, y: 0 };
-let mode = 'load', T = 0, land, heads = [], guard, things, mouth, dread = 0, hb = 0, black = 1, sens = 1, locked = false, vx = 0, vz = 0, sd = 0, out = 0, sayT = 0, eater = null, frozen = false, used = false, start = V(0, 0, 0), yaw0 = 0;
+let mode = 'load', T = 0, land, heads = [], guard, things, mouth, dread = 0, hb = 0, black = 1, sens = 1, locked = false, vx = 0, vz = 0, sd = 0, out = 0, eater = null, frozen = false, used = false, start = V(0, 0, 0), yaw0 = 0;
 const [FX, FZ] = FIELDS[0].at, DIE = 1.5; // 口に入ってから、のみこまれるまでの秒数
 const game = {
   calm: false, punch: 0, taken: null, get lit() { return things.lit; }, get heads() { return heads; }, mode: () => mode,
   pan(x, z) { const a = x - P.pos.x, b = z - P.pos.z; return (a * Math.cos(P.yaw) - b * Math.sin(P.yaw)) / (Math.hypot(a, b) || 1); },
   provoke(h) { if (mode !== 'play' || this.taken || frozen || !h.provoke()) return false; this.taken = h; snd.stone(this.pan(h.base.x, h.base.z), this.calm ? .25 : .8); return true; },
-  grab() { frozen = true; P.speed = 0; free(); if (this.calm) snd.breath(true); else { snd.roar(); snd.shriek(); this.punch = 1.2; navigator.vibrate?.([60, 30, 200]); } },
+  grab() { if (this.calm) { snd.breath(true); return; } frozen = true; P.speed = 0; free(); { snd.roar(); snd.shriek(); this.punch = 1.2; navigator.vibrate?.([60, 30, 200]); } },
   // 食われる。風で火は消える。1.5秒以内に火をつければ助かる
-  swallow(h) { eater = h; mode = 'mouth'; used = false; things.lit = false; mouth.enter(); snd.squelch(this.calm); snd.mood(this.calm ? .15 : .5); },
+  swallow(h) { eater = h; mode = 'mouth'; used = false; things.lit = false; mouth.enter(cam); snd.squelch(this.calm); snd.mood(this.calm ? .15 : .5); },
 };
-const say = (s, t = 5.5) => { const e = $('#say'); e.textContent = s; e.classList.add('on'); sayT = t; };
-function home() { P.pos.copy(start); P.yaw = yaw0; P.pitch = .03; vx = vz = 0; frozen = false; eater = game.taken = null; heads.forEach((h) => h.reset()); guard.away = true; guard.state = 'still'; mouth.leave(); things.reset(); black = 1; dread = 0; land.snap = true; land.tick = 0; $('#say').classList.remove('on'); sayT = 0; mode = 'play'; }
+function home() { P.pos.copy(start); P.yaw = yaw0; P.pitch = .03; vx = vz = 0; frozen = false; eater = game.taken = null; heads.forEach((h) => h.reset()); guard.away = true; guard.state = 'still'; mouth.leave(); things.reset(); black = 1; dread = 0; land.snap = true; land.tick = 0; mode = 'play'; }
 // さわる・使う。さわれる物かどうかは、表示しない
 const ray = new THREE.Raycaster();
 function touchAt(x, y, second) {
@@ -36,12 +34,12 @@ function touchAt(x, y, second) {
 }
 function play(dt) {
   let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x, mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } if (frozen) mx = mz = 0;
-  const run = keys.ShiftLeft || keys.ShiftRight || joy.run, sp = run ? 5.2 : 2.4, s = Math.sin(P.yaw), c = Math.cos(P.yaw), a = 1 - Math.exp(-(frozen ? 14 : 7) * dt); vx += ((mx * c + mz * s) * sp - vx) * a; vz += ((-mx * s + mz * c) * sp - vz) * a;
+  const run = keys.ShiftLeft || keys.ShiftRight || joy.run, slow = game.taken?.state === 'reach' ? .45 : 1, sp = (run ? 5.2 : 2.4) * slow, s = Math.sin(P.yaw), c = Math.cos(P.yaw), a = 1 - Math.exp(-(frozen ? 14 : 7) * dt); vx += ((mx * c + mz * s) * sp - vx) * a; vz += ((-mx * s + mz * c) * sp - vz) * a;
   const x0 = P.pos.x, z0 = P.pos.z; P.pos.x += vx * dt; P.pos.z += vz * dt; collide(P.pos, .3); const d = Math.min(1, Math.hypot(P.pos.x - x0, P.pos.z - z0)); P.speed += (Math.min(6, d / dt) - P.speed) * (1 - Math.exp(-12 * dt)); P.bob += d; sd += d; if (sd > (run ? 1.5 : .85)) { sd = 0; snd.step(pathDist(P.pos.x, P.pos.z) < 1.1, run); }
   const gy = height(P.pos.x, P.pos.z) + 1.6; P.pos.y += (gy - P.pos.y) * (1 - Math.exp(-10 * dt)); P.fwd.set(-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch)); if (frozen) P.pitch += (.04 - P.pitch) * (1 - Math.exp(-5 * dt));
   // ステージの外へ出ようとすると、霧の中から番人が下りてくる
   const ox = P.pos.x - FX, oz = P.pos.z - FZ, R = Math.hypot(ox, oz); if (R > STAGE.r && guard.away && !game.taken) { guard.appear(P, P.pos.x + ox / R * 8, P.pos.z + oz / R * 8); game.taken = guard; snd.stone(game.pan(guard.base.x, guard.base.z), game.calm ? .25 : .9); } if (R > STAGE.r + 9) { P.pos.x = FX + ox / R * (STAGE.r + 9); P.pos.z = FZ + oz / R * (STAGE.r + 9); }
-  let want = 0; assign(heads); for (const h of heads) { h.update(dt, T, P, game); if (mode !== 'play') return; if (h.away) continue; want = Math.max(want, h.state === 'still' ? (h.w.blink < .5 && h.dist < 14 ? .22 : 0) : h.state === 'back' ? .3 : 1); } if (game.taken && ['back', 'still'].includes(game.taken.state)) game.taken = null;
+  let want = 0; assign(heads); for (const h of heads) { h.update(dt, T, P, game); if (mode !== 'play') return; if (game.calm && ['hold', 'gulp'].includes(h.state)) frozen = true; if (h.away) continue; want = Math.max(want, h.state === 'still' ? (h.w.blink < .5 && h.dist < 14 ? .22 : 0) : h.state === 'back' ? .3 : 1); } if (game.taken && ['back', 'still'].includes(game.taken.state)) game.taken = null;
   things.update(dt, T, P, game, P.bob); if (mode !== 'play') return;
   dread += (want - dread) * (1 - Math.exp(-(want > .5 ? 3 : 1.4) * dt)); snd.mood(dread * (game.calm ? .5 : 1)); if (dread > .3 && (hb -= dt) < 0) { snd.heart(dread * (game.calm ? .4 : 1)); hb = 1.25 - dread * .65; }
   let f = 9; for (const h of heads) { if (h.away || h.dist > 25 && h.state === 'still') continue; const q = h.pos.clone().sub(cam.position), m = q.length(); if (q.normalize().dot(P.fwd) > .93 && m - 1 < f + 6) f = Math.max(1.1, m - 1.1); } for (const o of things.l) if (o.st === 'lie') { const q = o.p.clone().sub(cam.position), m = q.length(); if (m < 4 && q.normalize().dot(P.fwd) > .95) f = Math.min(f, Math.max(1.1, m)); } post.u.focus.value += (f - post.u.focus.value) * (1 - Math.exp(-(frozen ? 12 : 3) * dt));
@@ -54,19 +52,18 @@ function camera(dt) {
 }
 function inside(dt) {
   things.hand(dt, T, P.bob); mouth.update(dt, used); mouth.view(cam, mouth.t, still); dread = .35; post.u.focus.value = 1.5; black = Math.max(0, black - dt * 9); game.punch = Math.max(0, game.punch - dt * .8); if (!still) { cam.rotation.x += (Math.random() - .5) * game.punch * .035; cam.rotation.z += (Math.random() - .5) * game.punch * .035; }
-  if (used) { if (mouth.lit > 2.1) { mode = 'clear'; out = 0; snd.gulp(); } } else if (mouth.t >= DIE) { mode = 'eaten'; out = 0; snd.gulp(); navigator.vibrate?.(240); }
+  if (used) { if (mouth.lit > 1.5) { mode = 'clear'; out = 0; snd.gulp(); } } else if (mouth.t >= DIE) { mode = 'eaten'; out = 0; snd.gulp(); navigator.vibrate?.(240); }
 }
-const SCENE = [WORDS[0], '片方だけの長靴は、まだあたたかかった。', 'どこかで、花がいっせいにこちらを向いた。'];
 let fdt = .016;
 function step(dt) {
-  T += dt; fdt = dt; if (sayT > 0 && (sayT -= dt) <= 0) $('#say').classList.remove('on');
+  T += dt; fdt = dt;
   if (mode === 'play') { black = Math.max(0, black - dt * .6); play(dt); } else if (mode === 'mouth') inside(dt);
   else if (mode === 'eaten') { out += dt; black = Math.min(1, black + dt * 14); if (out > 1.3) { mode = 'dead'; end(); $('#dead').hidden = false; } }
-  else if (mode === 'clear') { const k = Math.floor(out / 4.2); out += dt; things.hand(dt, T, P.bob); mouth.update(dt, true); mouth.view(cam, mouth.t, still); black = Math.min(1, black + dt * 1.6); snd.mood(0); if (out > 1 && (Math.floor(out / 4.2) !== k || out - dt <= 1)) { const n = Math.floor(out / 4.2); if (n < SCENE.length) say(SCENE[n], 3.6); else { mode = 'title2'; end(); $('#fin').hidden = false; } } }
+  else if (mode === 'clear') { out += dt; things.hand(dt, T, P.bob); mouth.update(dt, true); mouth.view(cam, mouth.t, still); black = Math.min(1, black + dt * 1.6); snd.mood(0); if (out > 1.6) { mode = 'title2'; end(); $('#fin').hidden = false; } }
   else if (mode === 'title') { black = Math.max(0, black - dt * .5); const h = heads[title], o = HEADS[title], a = Math.atan2(h.home.x - o.tx, h.home.z - o.tz) + .35 + Math.sin(T * .1) * .06, d = cam.aspect < 1 ? 7.6 : 8; P.pos.set(h.home.x + Math.sin(a) * d, 0, h.home.z + Math.cos(a) * d); P.pos.y = height(P.pos.x, P.pos.z) + 1.5; cam.position.copy(P.pos); cam.fov = cam.aspect < 1 ? 74 : 56; cam.updateProjectionMatrix(); cam.lookAt(h.home.x, P.pos.y + (cam.aspect < 1 ? 2.6 : 2.1), h.home.z); cam.getWorldDirection(P.fwd); assign(heads); heads.forEach((q) => { q.roll = 0; q.update(dt, T, P, game); }); post.u.focus.value = 7; }
 }
-let title = 0; const end = () => { snd.mood(0); free(); document.exitPointerLock?.(); document.body.classList.remove('on'); $('#say').classList.remove('on'); sayT = 0; };
-function draw() { land.update(fdt, T, cam); if (mode === 'mouth' || mode === 'clear' || mode === 'eaten') mouth.light(scene, land); post.u.time.value = T % 100; post.u.dread.value = dread; post.u.black.value = black; post.render(scene, cam); }
+let title = 0; const end = () => { snd.mood(0); free(); document.exitPointerLock?.(); document.body.classList.remove('on'); };
+function draw() { if (mouth.g.visible) mouth.light(scene, land); else land.update(fdt, T, cam); post.u.time.value = T % 100; post.u.dread.value = dread; post.u.black.value = black; post.render(scene, cam); }
 let last = 0, W = 0, H = 0, slow = .016;
 function frame(n) {
   requestAnimationFrame(frame); if (window.dbg?.hold) return; const raw = (n - last) / 1000; last = n; if (innerWidth !== W || innerHeight !== H) { W = innerWidth; H = innerHeight; cam.aspect = W / H; cam.updateProjectionMatrix(); post.size(W, H); }
@@ -93,6 +90,8 @@ loadAll((p) => { $('#go').textContent = `${Math.round(p * 100)}%`; }).then(() =>
   scene.environment = Land.env(r); scene.add(cam); land = new Land(scene, touch); setup(scene, touch ? 3 : 5);
   const q = rng(32); heads = HEADS.map((o, i) => new Sleeper(scene, i, o.x, o.z, Math.atan2(o.x - o.tx, o.z - o.tz) + (q() - .5) * 1.6, 3.95 + q() * .7)); guard = new Sleeper(scene, heads.length, FX, FZ, 0, 4); guard.guard = guard.away = true; heads.push(guard);
   { let b = 1e9; for (let i = 0; i < 6000; i++) { const a = q() * 6.28, d = 20 + q() * 20, x = FX + Math.sin(a) * d, z = FZ + Math.cos(a) * d, near = Math.min(...HEADS.map((h) => Math.hypot(h.x - x, h.z - z))); if (pathDist(x, z) > .9 || near < 4.5) continue; const c = Math.atan2(x - FX, z - FZ); for (let k = -6; k <= 6; k++) { const y = c + k * .12; let e = Math.abs(k) * .12 + Math.max(0, 9 - near) * .15 + Math.abs(d - 32) * .03; for (const s of [3, 6, 9, 12, 15]) e += pathDist(x - Math.sin(y) * s, z - Math.cos(y) * s) * .4; if (e < b) { b = e; start.set(x, height(x, z) + 1.6, z); yaw0 = y; } } } }
-  things = new Things(scene, cam); things.sx = start.x; things.sz = start.z; things.reset(); mouth = new Mouth(scene, makeItems()[0]); title = heads.findIndex((h, i) => !h.guard && [3, 5, 7].every((d) => clearAt(h.home.x + (h.home.x - HEADS[i].tx) / 3.4 * d, h.home.z + (h.home.z - HEADS[i].tz) / 3.4 * d, .8))); if (title < 0) title = 0;
-  mode = 'title'; land.snap = true; window.dbg = { P, V, heads, guard, game, things, mouth, step, draw, post, cam, home, keys, snd, FIELDS, STAGE, height, r, land, start, touchAt, get yaw0() { return yaw0; }, get frozen() { return frozen; }, get used() { return used; }, tp(x, z, yaw = 0, pitch = 0) { P.pos.set(x, height(x, z) + 1.6, z); P.yaw = yaw; P.pitch = pitch; land.snap = true; land.tick = 0; }, get mode() { return mode; }, set mode(v) { mode = v; }, set black(v) { black = v; }, set dread(v) { dread = v; }, info: () => r.info.render }; $('#go').disabled = $('#go2').disabled = false; $('#go').textContent = '目をさます'; $('#go2').hidden = false; requestAnimationFrame(frame);
+  things = new Things(scene, cam); things.sx = start.x; things.sz = start.z; things.reset(); mouth = new Mouth(scene); title = heads.findIndex((h, i) => !h.guard && [3, 5, 7].every((d) => clearAt(h.home.x + (h.home.x - HEADS[i].tx) / 3.4 * d, h.home.z + (h.home.z - HEADS[i].tz) / 3.4 * d, .8))); if (title < 0) title = 0;
+  // 食われた瞬間に固まらないよう、描画プログラムと口の中を先に準備しておく
+  { const f = things.fire; f.visible = true; things.reset(); post.size(64, 64); land.snap = true; land.update(.016, 0, cam); r.setRenderTarget(post.a); r.compile(scene, cam); mouth.enter(cam); r.compile(scene, cam); mouth.update(0, true); mouth.view(cam, 0, true); draw(); mouth.leave(); f.visible = false; }
+  mode = 'title'; land.snap = true; window.dbg = { P, V, scene, heads, guard, game, things, mouth, step, draw, post, cam, home, keys, snd, FIELDS, STAGE, height, r, land, start, touchAt, get yaw0() { return yaw0; }, get frozen() { return frozen; }, get used() { return used; }, tp(x, z, yaw = 0, pitch = 0) { P.pos.set(x, height(x, z) + 1.6, z); P.yaw = yaw; P.pitch = pitch; land.snap = true; land.tick = 0; }, get mode() { return mode; }, set mode(v) { mode = v; }, set black(v) { black = v; }, set dread(v) { dread = v; }, info: () => r.info.render }; $('#go').disabled = $('#go2').disabled = false; $('#go').textContent = '目をさます'; $('#go2').hidden = false; requestAnimationFrame(frame);
 }).catch((e) => { console.error(e); $('#go').textContent = '読み込めませんでした。再読み込みしてください'; });
