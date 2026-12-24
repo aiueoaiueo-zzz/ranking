@@ -1,0 +1,141 @@
+import * as THREE from 'three';
+import { A, Build, tri, skin, eyeMat } from './assets.js';
+import { FIELDS, STAGE, POND, pondD, height, floor, block, clearAt, pathDist, rng } from './land.js';
+import { rawHead } from './crowd.js';
+import { santa } from './santa.js';
+import { snd } from './sound.js';
+// ステージ3 雪原。サンタのカカシは、目も耳もない。自分が雪につけた足あとだけを、1歩につき1歩、たどって来る。
+const V = (x, y, z) => new THREE.Vector3(x, y, z), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export const GAP = 14, REACH = 1.25, GRAB = 1.6, HOLE = 1.9, THIN = 5.5; const CAP = 420, HOP = .24, UP = V(0, 1, 0);
+const onIce = (x, z) => pondD(x, z) < POND.r + .3;
+// 雪のくぼみ。kind 0:靴あと 1:杭のあと
+function dent(kind) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), blob = (cx, cy, rx, ry, col, soft) => { x.save(); x.translate(cx, cy); x.scale(rx, ry); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col); g.addColorStop(soft, col); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore(); };
+  if (kind) { blob(64, 64, 58, 58, 'rgba(250,240,250,.55)', .5); blob(64, 64, 38, 38, 'rgba(38,30,52,.95)', .62); } else { blob(64, 42, 36, 42, 'rgba(250,240,250,.5)', .6); blob(64, 96, 30, 30, 'rgba(250,240,250,.5)', .6); blob(64, 42, 26, 34, 'rgba(44,34,64,.95)', .6); blob(64, 97, 21, 22, 'rgba(38,28,56,.95)', .6); for (let i = 0; i < 6; i++) { x.fillStyle = 'rgba(150,138,170,.35)'; x.fillRect(46, 18 + i * 10, 36, 3); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+class Marks { // 雪に残るあと
+  constructor(scene, kind, w, l) { const m = this.m = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: dent(kind), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), CAP); m.frustumCulled = false; m.renderOrder = 1; m.count = 0; this.i = 0; scene.add(m); }
+  clear() { this.m.count = this.i = 0; }
+  wipe(p, r) { const M = new THREE.Matrix4(), v = V(0, 0, 0); for (let i = 0; i < this.m.count; i++) { this.m.getMatrixAt(i, M); if (v.setFromMatrixPosition(M).distanceTo(p) < r) this.m.setMatrixAt(i, M.makeScale(0, 0, 0)); } this.m.instanceMatrix.needsUpdate = true; }
+  put(x, z, a) { const e = .15, n = onIce(x, z) ? UP : V(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP, n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, a)); this.m.setMatrixAt(this.i % CAP, new THREE.Matrix4().compose(V(x, floor(x, z) + (onIce(x, z) ? .014 : .045), z), q, V(1, 1, 1))); this.i++; this.m.count = Math.min(CAP, this.i); this.m.instanceMatrix.needsUpdate = true; }
+}
+class Santa {
+  constructor(scene) {
+    const G = santa(), mesh = ([g, m]) => new THREE.Mesh(g, m); this.g = new THREE.Group(); G.body.forEach((p) => this.g.add(mesh(p))); this.h = new THREE.Group(); this.h.position.set(0, 2.5, .04); G.head.forEach((p) => this.h.add(mesh(p)));
+    const f = this.face = new THREE.Mesh(rawHead('old'), G.face); f.scale.setScalar(G.H); f.morphTargetInfluences = [0]; this.h.add(f); this.beard = mesh(G.beard); this.h.add(this.beard); this.g.add(this.h); this.g.traverse((o) => { o.frustumCulled = false; }); scene.add(this.g); this.pos = V(0, 0, 0); this.jaw = 0;
+  }
+  pose(t, C) { this.beard.position.set(0, -this.jaw * .17, -this.jaw * .03); this.beard.rotation.x = this.jaw * .25; const k = this.k < 1 ? this.k : 1, up = Math.sin(k * Math.PI); this.g.position.set(this.pos.x, this.pos.y + up * .34, this.pos.z); this.g.rotation.set(.05 + up * .16, this.yaw, this.tilt * (1 - up * .5), 'YXZ'); this.h.rotation.set(.12 + up * .3 - this.jaw * .25, 0, this.tilt * 3.4 + Math.sin(t * .7) * .03); this.h.position.set(0, 2.5 + this.jaw * .1, .04 + this.jaw * .3); this.face.morphTargetInfluences[0] = this.jaw * (1 + (C ? 0 : .12 * Math.sin(t * 31))); }
+}
+// 陶器の人形の顔。描いた眉とまつげ、頬紅。op が 0→1 で、当たった所から黒い穴とひびが広がる
+const porcelain = (op) => skin({ key: 'doll', dry: 1, sleek: 1, uniforms: { op }, fhead: `uniform float op;vec2 h2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5);}
+    float crk(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(float(x),float(y));float d=length(g+h2(i+g)-f);if(d<a){b=a;a=d;}else b=min(b,d);}return b-a;}`, color: `float ax=abs(vR.x);vec3 d=vec3(.86,.80,.755)*mix(.45,1.,cav);d=mix(d,vec3(.80,.26,.22),.6*exp(-pow((ax-.43)/.15,2.)-pow((vR.y+.33)/.13,2.))*step(.2,vR.z));d=mix(d,vec3(.50,.03,.03),smoothstep(.45,.8,vI.y));
+    if(vR.z>.3){float br=vR.y-(.285-1.1*pow(ax-.30,2.));d=mix(d,vec3(.10,.05,.03),smoothstep(.022,.010,abs(br))*smoothstep(.12,.17,ax)*smoothstep(.52,.45,ax));vec2 e=vec2((ax-.29)/.185,(vR.y+.01)/.15);float el=length(e),an=atan(e.y,e.x);d=mix(d,vec3(.07,.035,.03),smoothstep(1.22,1.02,el)*step(.0,1.35-el));d=mix(d,vec3(.07,.035,.03),smoothstep(.55,.9,sin(an*26.))*smoothstep(1.5,1.35,el)*step(1.,el));}
+    vec3 q=vR-vec3(.26,.52,.60);float r=length(q),w=tri(pT,1.1).r+.5*tri(pT,2.9).g;vec2 cp=vR.xy*2.3+vR.z*.7+(w-.9)*.35;float ln=min(crk(cp),crk(cp*2.1+4.)*1.6+.4*smoothstep(.5,1.1,r));float on=smoothstep(op*1.5,op*1.5-.12,r);d=mix(d,vec3(.03,.02,.018),smoothstep(.045,.012,ln)*on);float ho=r+.12*(w-.9);d=mix(d,vec3(.35,.31,.28),smoothstep(.215,.20,ho)*step(.02,op));d=mix(d,vec3(.004),smoothstep(.185,.175,ho)*step(.02,op));diffuseColor.rgb=d;`, rough: 'roughnessFactor=.17;' });
+function snowman(scene, x, z, r, mats) {
+  const s = .85 + r() * .4, g = new THREE.Group(), b = new Build(), lump = (rad, y, k) => { const q = new THREE.SphereGeometry(rad, 32, 22), p = q.attributes.position, v = V(0, 0, 0); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(), f = 1 + .05 * Math.sin(n.x * 5 + k) * Math.sin(n.y * 4 + k * 2) + .025 * Math.sin(n.z * 13 + n.y * 9 + k); p.setXYZ(i, v.x * f, v.y * f * .9, v.z * f); } q.computeVertexNormals(); return q.translate(0, y, 0); };
+  b.add(lump(.52, .36, r() * 9), 0xe6e2ee); b.add(lump(.36, .98, r() * 9), 0xe6e2ee); for (const e of [-1, 1]) b.tube([[e * .3, 1.02, 0], [e * .55, 1.14 + r() * .1, .05], [e * .82, 1.1 + r() * .3, .02]], .016, 0x2b2119, 6, 5); g.add(new THREE.Mesh(b.done(), mats.snow));
+  const h = new THREE.Group(); h.position.y = 1.5; const c = new Build(); c.add(lump(.31, 0, r() * 9), 0xe6e2ee); for (const e of [-1, 1]) c.add(new THREE.SphereGeometry(.03, 10, 8).translate(e * .1, .05, .285), 0x0c0b0c); for (let i = 0; i < 6; i++) { const u = (i - 2.5) / 2.5; c.add(new THREE.SphereGeometry(.014, 7, 6).translate(u * .1, -.1 + u * u * .035, .285 - u * u * .02), 0x0c0b0c); }
+  const shell = new THREE.Mesh(c.done(), mats.snow), u = { value: 0 }, face = new THREE.Mesh(mats.head, porcelain(u)); for (const [x, y, z, q] of A.snowEyes.doll) { const e = new THREE.Mesh(mats.eye, mats.iris); e.position.set(x, y, z - .01); e.scale.setScalar(q); face.add(e); } face.frustumCulled = false; face.scale.setScalar(.285); face.visible = false; h.add(shell, face); g.add(h); g.scale.setScalar(s); const y = height(x, z) - .06; g.position.set(x, y, z); g.rotation.y = r() * 6.28; scene.add(g); block(x, z, .5 * s);
+  return { g, h, shell, face, u, x, y, z, s, yaw: g.rotation.y, hy: 0, open: 0 };
+}
+export class Snow {
+  constructor(scene, cam, low) {
+    this.scene = scene; this.cam = cam; const [cx, cz] = FIELDS[3].at, r = rng(77); this.c = [cx, cz]; this.g0 = V(POND.x, POND.y, POND.z);
+    // はじまり: 池から離れた所。行く手にサンタ、その向こうに池
+    { let b = 1e9; for (let i = 0; i < 72; i++) { const a = i / 72 * 6.283, x = POND.x + Math.sin(a) * 33, z = POND.z + Math.cos(a) * 33; if (Math.hypot(x - cx, z - cz) > STAGE.r - 7 || !clearAt(x, z, 1.5)) continue; let e = 0; for (let d = 3; d < 20; d += 1.5) { const px = x - Math.sin(a) * d, pz = z - Math.cos(a) * d; if (!clearAt(px, pz, 1)) e += 3; e += Math.max(0, height(px, pz) - height(x, z) - .4); } if (e < b) { b = e; this.start = V(x, 0, z); this.a0 = a; } } }
+    const s = Math.sin(this.a0), c = Math.cos(this.a0); this.yaw0 = this.a0 + .1; this.post = V(this.start.x - s * 11 - c * 1.7, 0, this.start.z - c * 11 + s * 1.7); this.post.y = height(this.post.x, this.post.z); block(this.post.x, this.post.z, 1.6, true); block(this.start.x, this.start.z, 1.5, true);
+    this.man = new Santa(scene); this.steps = new Marks(scene, 0, .4, .58); this.holes = new Marks(scene, 1, .5, .5);
+    const mats = { snow: tri(A.plaster, A.plaster_n, 1.7, { rough: .75, bump: .5, dirt: .12 }), head: rawHead('doll'), eye: new THREE.SphereGeometry(1, 24, 16), iris: eyeMat() }; this.l = [];
+    for (let i = 0; i < 4000 && this.l.length < 11; i++) { const a = r() * 6.28, d = 15 + r() * 24, x = POND.x + Math.sin(a) * d, z = POND.z + Math.cos(a) * d; if (Math.hypot(x - cx, z - cz) > STAGE.r - 3 || !clearAt(x, z, 1.4) || this.l.some((o) => Math.hypot(o.x - x, o.z - z) < 8)) continue; this.l.push(snowman(scene, x, z, r, mats)); }
+    this.pond(r); this.flakes(low ? 500 : 1100); this.bag();
+    { const m = this.bits = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.07, 1), new THREE.MeshStandardMaterial({ color: 0xdcd8e6, roughness: .8 }), 26); m.frustumCulled = false; m.count = 0; scene.add(m); this.bit = []; }
+    this.slow = .85; this.glare = this.shut = 0; this.focus = 9; this.warm = [this.hole, this.bits, this.sack, this.hat, ...this.l.map((o) => o.face)]; this.reset();
+  }
+  pond(r) {
+    const N = 96, ring = (f, y) => { const g = new THREE.CircleGeometry(1, N).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), d = Math.hypot(p.getX(i), p.getZ(i)) * f(a); p.setXYZ(i, Math.cos(a) * d, y, Math.sin(a) * d); } return g; };
+    const m = new THREE.MeshStandardMaterial({ color: 0x5d7486, roughness: .16, transparent: true, opacity: .36, envMapIntensity: .9 }); m.onBeforeCompile = (s) => { s.uniforms.tP = { value: A.plaster }; s.uniforms.tN = { value: A.plaster_n }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tP,tN;varying vec2 vG;float ic;').replace('#include <map_fragment>', `vec3 a=texture2D(tP,vG*.11).rgb,b=texture2D(tP,vG*.37).rgb;float cr=0.;for(int i=0;i<4;i++){float f=float(i),an=f*1.3+.4;vec2 d=vec2(cos(an),sin(an));float q=dot(vG,d)*.21+f*.37+.5*sin(dot(vG,d.yx)*.33+f)+.12*sin(dot(vG,d.yx)*1.9+f*2.);cr=max(cr,smoothstep(.012,.0,abs(fract(q)-.5))*.8);}
+        ic=smoothstep(.60,.80,a.g*.7+b.r*.35);diffuseColor.rgb=mix(diffuseColor.rgb*(.55+.6*b.g),vec3(.72,.70,.78),max(ic,cr*.75));diffuseColor.a=mix(diffuseColor.a,1.,max(ic,cr*.6));`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.75,ic);').replace('#include <normal_fragment_maps>', 'vec2 q=texture2D(tN,vG*.21).xy*2.-1.;normal=normalize(normal+(viewMatrix*vec4(q.x,0.,q.y,0.)).xyz*.10);'); };
+    const ice = new THREE.Mesh(ring((a) => POND.r + 1.1 + .8 * Math.sin(a * 3) + .5 * Math.sin(a * 5 + 1), 0), m); ice.position.copy(this.g0); this.scene.add(ice);
+    // 氷の下から、見上げている大きな顔
+    this.deep = []; const g = rawHead('gaunt'), gm = skin({ key: 'gaunt', dry: 1, side: THREE.DoubleSide, color: 'if(part<.5)diffuseColor.rgb=mix(vec3(.30,.33,.34),vec3(.70,.70,.68),pl.r)*mix(.25,1.,cav)*(1.-vI.y*.45);else diffuseColor.rgb=vec3(.012,.01,.014);' }), hair = this.hair(r), hm = new THREE.MeshStandardMaterial({ color: 0x0c0a0c, roughness: .5, side: THREE.DoubleSide }); for (const [x, z, s, a] of [[1.5, -2, 2.1, .4], [-4.6, 3, 1.5, 2.2], [4.4, 4.2, 1.3, 4]]) { const o = new THREE.Mesh(g, gm); o.add(new THREE.Mesh(hair, hm)); o.scale.setScalar(s); o.position.set(POND.x + x, POND.y - s * .82 - .05, POND.z + z); o.rotation.set(-Math.PI / 2, 0, a); this.scene.add(o); this.deep.push(o); }
+    // 割れた穴
+    const h = this.hole = new THREE.Group(), jag = (a) => HOLE * (1 + .13 * Math.sin(a * 7) + .1 * Math.sin(a * 11 + 2)); h.add(new THREE.Mesh(ring(jag, .012), new THREE.MeshStandardMaterial({ color: 0x03070a, roughness: .04, envMapIntensity: .7 })));
+    const b = new Build(); for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283 + r() * .2, d = jag(a) * (.86 + r() * .3), w = .35 + r() * .5; b.box(w, .07, .3 + r() * .4, Math.cos(a) * d, .04 + r() * .1, Math.sin(a) * d, 0xaebccb, (r() - .5) * .9, r() * 6, (r() - .5) * .9); } for (let i = 0; i < 11; i++) { let a = i / 11 * 6.283 + r() * .4, d = jag(a) * .95; for (let k = 0; k < 4; k++) { const l = .5 + r() * .8; a += (r() - .5) * .2; b.box(l, .006, .03 * (1 - k * .2), Math.cos(a) * (d + l / 2), .012, Math.sin(a) * (d + l / 2), 0xe8eef6, 0, -a, 0); d += l; } } h.add(new THREE.Mesh(b.done(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .25 }))); this.scene.add(h);
+    const t = new Build(); t.tube([[0, 0, 0], [.1, .1, .02], [.24, .13, .05], [.36, .06, .08]], (u) => .2 * (1 - u) ** .8 + .02, 0x7c1614, 16, 14); t.add(new THREE.TorusGeometry(.2, .05, 8, 30).rotateY(Math.PI / 2).rotateZ(.5), 0xb9b2a6); t.add(new THREE.SphereGeometry(.06, 12, 10).translate(.38, .05, .08), 0xb9b2a6); this.hat = new THREE.Mesh(t.done(), tri(A.cloth, A.cloth_n, 1.5, { side: THREE.DoubleSide, dirt: .7 })); this.scene.add(this.hat);
+  }
+  hair(r) { // 水にただよう髪
+    const b = new Build(); for (let i = 0; i < 190; i++) { const a = -.75 + r() * 4.64, L = 1 + r() * 1.5, p = [], w = (Math.sin(a * 5) + r() - .5) * .5, f = r() * 6; for (let k = 0; k < 6; k++) { const u = k / 5, q = a + w * u * u + .16 * Math.sin(u * 6 + f) * u, d = .56 + u * L; p.push([Math.cos(q) * d, .3 + Math.sin(q) * d * 1.1, .12 - u * .1 - .5 * u * (1 - u) + .05 * Math.sin(u * 9 + f)]); } b.tube(p, (t) => .012 * (1 - t * .7), 0xffffff, 11, 3); } return b.done(); }
+  flakes(n) { const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3); for (let i = 0; i < p.length; i++) p[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.fu = { t: { value: 0 }, h: { value: 300 } }; const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.fu, transparent: true, depthWrite: false, fog: false, vertexShader: 'uniform float t,h;varying float a;void main(){vec3 s=vec3(22.,12.,22.),q=position*s+vec3(sin(t*.5+position.y*40.)*.5+t*.35,-t*(.55+position.x*.4),cos(t*.4+position.x*30.)*.5);q-=s*floor((q-cameraPosition)/s+.5);vec4 v=viewMatrix*vec4(q,1.);a=smoothstep(11.,6.,length(v))*smoothstep(.5,1.6,-v.z);gl_Position=projectionMatrix*v;gl_PointSize=clamp(h*.02/-v.z,1.,9.);}', fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(.86,.80,.90),a*.6*smoothstep(.5,.15,d));}' })); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); }
+  bag() { const g = new THREE.CylinderGeometry(.42, .5, 1.5, 40, 16, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + .07 * Math.sin(a * 9 + p.getY(i) * 3) + .03 * Math.sin(a * 23); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.computeVertexNormals(); const m = tri(A.cloth, A.cloth_n, 5, { bump: 1.3, dirt: .7, side: THREE.DoubleSide, vc: false }); m.color.set(0xa58455); m.emissive.set(0x2a2013); this.sack = new THREE.Mesh(g, m); this.sack.frustumCulled = false; this.cam.add(this.sack); }
+  reset() {
+    const m = this.man; m.pos.copy(this.post); m.yaw = this.a0; m.tilt = .05; m.k = 1; m.jaw = 0; m.g.visible = true; this.trail = []; this.i = -1; this.q = 0; this.wait = 0; this.runs = 0; this.still = 0; this.extra = true; this.idle = 0; this.mad = 0; this.state = 'post'; this.st = 0; this.side = 1; this.far = false; this.sting = 0; this.was = true; this.want = 0; this.shut = 0; this.broke = null; this.ice = false; this.crk = 0;
+    this.steps.clear(); this.holes.clear(); this.hole.visible = this.hat.visible = this.sack.visible = false; this.bit = []; this.bits.count = 0; for (const o of this.l) { o.shell.visible = true; o.face.visible = false; o.u.value = 0; o.open = o.hy = 0; o.h.rotation.y = 0; }
+  }
+  get gap() { return this.trail.length - 1 - this.i; }
+  dist(P) { return Math.hypot(this.man.pos.x - P.pos.x, this.man.pos.z - P.pos.z); }
+  seen(x, z, P, m = .1) { const dx = x - P.pos.x, dz = z - P.pos.z, d = Math.hypot(dx, dz) || 1, f = Math.hypot(P.fwd.x, P.fwd.z) || 1, a = Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect); return (dx * P.fwd.x + dz * P.fwd.z) / d / f > Math.cos(Math.min(3, a + m + .4 / d)); }
+  touch() { return false; }
+  noise() {}
+  edge(P) { if (this.far || this.state !== 'trail') return; this.far = true; this.i = Math.max(this.i, this.trail.length - 7); const o = this.trail[this.i]; this.land(o); snd.hop(0, .8); } // 外へ出ようとすると、すぐ後ろにいる
+  // 自分が1歩ふむたびに呼ばれる
+  imprint(P, run) {
+    const x = P.pos.x, z = P.pos.z, a = P.speed > .2 && this.last ? Math.atan2(this.last.x - x, this.last.z - z) : P.yaw, s = this.side *= -1, o = { x: x + Math.cos(a) * .1 * s, z: z - Math.sin(a) * .1 * s, a }; this.last = { x, z }; this.trail.push(o); this.steps.put(o.x, o.z, a); this.still = 0; this.extra = false; this.idle = 0;
+    if (this.state === 'trail' && this.mad <= 0) { this.q += run && ++this.runs % 4 === 0 ? 2 : 1; if (this.q === 1) this.wait = .2; }
+    const ice = onIce(x, z); if (ice && (!this.ice || Math.random() < .08)) snd.ice(.22); this.ice = ice; return ice;
+  }
+  walk(dt, P) { const g = floor(P.pos.x, P.pos.z) + 1.6; if (this.state !== 'dive') P.pos.y += (g - P.pos.y) * (1 - Math.exp(-10 * dt)); if (Math.hypot(P.pos.x - this.c[0], P.pos.z - this.c[1]) < STAGE.r - 3) this.far = false; }
+  land(o) { const m = this.man; m.pos.set(o.x, floor(o.x, o.z), o.z); m.k = 1; this.holes.put(o.x, o.z, 0); }
+  // 物が当たったか
+  struck(o, P, game) {
+    const m = this.man, at = (x, y, z, r) => { for (let i = 0; i < 4; i++) { const k = i * .012; if (Math.hypot(o.p.x - o.v.x * k - x, (o.p.y - o.v.y * k - y) * .8, o.p.z - o.v.z * k - z) < r) return true; } return false; };
+    if (['post', 'trail'].includes(this.state) && [.9, 1.5, 2.1, 2.6].some((h) => at(m.pos.x, m.pos.y + h, m.pos.z, .5))) { this.enrage(P, game); return true; }
+    for (const s of this.l) if (!s.open && at(s.x, s.y + 1.5 * s.s, s.z, .6)) { s.open = .001; s.shell.visible = false; s.face.visible = true; for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28; this.bit[i] = { p: V(s.x + Math.cos(a) * .2, s.y + (1.3 + Math.random() * .5) * s.s, s.z + Math.sin(a) * .2), v: V(Math.cos(a) * (.4 + Math.random()), 1 + Math.random() * 1.6, Math.sin(a) * (.4 + Math.random())), s: .5 + Math.random() * 1.2 }; } snd.crack(game.calm ? .12 : .5); snd.hum(); if (!game.calm) game.punch = .35; return true; }
+    return [.4, .98].some((h) => this.l.some((s) => at(s.x, s.y + h * s.s, s.z, .5 * s.s)));
+  }
+  enrage(P, game) { this.mad = game.calm ? 4 : 7; if (this.state === 'post') this.join(P); this.q = 0; this.wait = game.calm ? 1.2 : .55; snd.crack(game.calm ? .25 : .8); if (!game.calm) { snd.growl(game.pan(this.man.pos.x, this.man.pos.z), .9); game.punch = .5; } else snd.breath(true); }
+  // 足あとに気づいて、たどり始める
+  join(P, back) { const n = this.trail.length; if (back) { this.i = Math.max(0, n - 1 - GAP); this.land(this.trail[this.i]); } else { let b = 1e9; this.trail.forEach((o, i) => { const d = Math.hypot(o.x - this.man.pos.x, o.z - this.man.pos.z); if (d < b) { b = d; this.i = i - 1; } }); } this.state = 'trail'; this.st = 0; this.face(P); }
+  face(P) { const o = this.trail[this.i + 1] || P.pos, m = this.man; if (Math.hypot(o.x - m.pos.x, o.z - m.pos.z) > .05) m.yaw = Math.atan2(o.x - m.pos.x, o.z - m.pos.z); }
+  hop(P) {
+    const m = this.man; let j = this.i + 1; const n = this.trail.length, c = this.trail[this.i]; if (c) for (let k = n - 1; k > this.i + 5; k--) if (Math.hypot(this.trail[k].x - c.x, this.trail[k].z - c.z) < .7) { j = k; break; } // 足あとが交わると、新しいほうへ乗り移る
+    this.i = Math.min(j, n - 1); const o = j < n ? this.trail[j] : { x: P.pos.x, z: P.pos.z }; m.from = m.pos.clone(); m.to = V(o.x, floor(o.x, o.z), o.z); const d = m.to.distanceTo(m.from); if (j >= n && d > .9) m.to.lerpVectors(m.from, m.to, Math.min(1, .9 / d)).setY(floor(m.to.x, m.to.z)); if (d > .05) m.yaw = Math.atan2(m.to.x - m.from.x, m.to.z - m.from.z); m.k = 0; m.tilt = (this.i % 2 ? 1 : -1) * (.04 + Math.random() * .05);
+  }
+  update(dt, t, P, game) {
+    const m = this.man, C = game.calm, d = this.dist(P); this.st += dt; this.sting -= dt; const see = this.seen(m.pos.x, m.pos.z, P);
+    if (this.state === 'post') { const n = this.trail.length; if (d < 9 && !this.seen(m.pos.x, m.pos.z, P, .3)) m.yaw = Math.atan2(P.pos.x - m.pos.x, P.pos.z - m.pos.z); // 目を離すと、こちらを向いている
+      if ((n > GAP || this.st > 25 && n > 2) && (d > 5 && !this.seen(m.pos.x, m.pos.z, P, .3) || n > 60)) this.join(P, true); }
+    if (this.state === 'trail') {
+      this.still = P.speed < .2 ? this.still + dt : 0; if (this.still > .4 && !this.extra) { this.extra = true; this.q++; this.wait = .1; } // 止まると、1歩だけ多く聞こえる
+      if (this.still > (C ? 6 : 4)) { this.idle += dt; if (this.idle > (C ? 4 : 2.6)) { this.idle = 0; this.q++; } }
+      if (this.mad > 0) { this.mad -= dt; if (this.wait <= 0 && this.q < 1) { this.q = 1; this.wait = C ? .25 : .02; } } m.jaw += ((this.mad > 0 ? 1 : 0) - m.jaw) * (1 - Math.exp(-(C ? 1.5 : 6) * dt));
+      if (m.k >= 1) { this.wait -= dt; if (this.q > 0 && this.wait <= 0) { this.q--; this.hop(P); } }
+      else { m.k = Math.min(1, m.k + dt / (this.mad > 0 ? HOP * .8 : HOP)); m.pos.lerpVectors(m.from, m.to, m.k); if (m.k >= 1) { this.holes.put(m.pos.x, m.pos.z, 0); snd.hop(game.pan(m.pos.x, m.pos.z), (C ? .4 : 1) / (1 + d * .11)); { const q = 1 - pondD(m.pos.x, m.pos.z) / POND.r; if (q > .02) snd.ice(.15 + q * .9); } // 真ん中へ来るほど、大きくきしむ
+        if (pondD(m.pos.x, m.pos.z) < THIN) this.crack(P, game); else if (this.dist(P) < REACH) this.grab(P, game); } }
+      if (see && !this.was && d < 5.5 && this.sting <= 0 && !C && this.state === 'trail') { this.sting = 9; d < 3.6 ? snd.bang() : snd.stone(game.pan(m.pos.x, m.pos.z), .9); game.punch = Math.max(game.punch, d < 3.6 ? .7 : .3); }
+    }
+    this.was = see; m.pose(t, C);
+    if (this.state === 'grab') return this.hold(dt, t, P, game); if (this.state === 'sink') this.sink(dt, t); if (this.state === 'dive') { P.pos.y -= dt * 3.4; this.shut = Math.min(1, this.shut + dt * 3.2); if (this.st > .75) return 'clear'; }
+    if (this.broke && ['sink', 'gone'].includes(this.state) && Math.hypot(P.pos.x - this.broke.x, P.pos.z - this.broke.z) < HOLE - .35) { this.state = 'dive'; this.st = 0; m.g.visible = false; game.hold(); snd.squelch(C); snd.gulp(); }
+    this.want = this.state === 'trail' ? Math.max(this.mad > 0 ? .7 : 0, Math.min(1, 1.15 - d / 13)) * (d < 18 ? 1 : .6) : 0; this.want = Math.max(0, this.want); this.focus = see && d < 14 ? Math.max(1.2, d - .3) : 9; for (const o of this.l) { const q = Math.hypot(o.x - P.pos.x, o.z - P.pos.z); if (q < Math.min(7, this.focus) && this.seen(o.x, o.z, P, -.35)) this.focus = Math.max(1.1, q - .2); } if (P.pitch < -.22) this.focus = Math.min(this.focus, 1.6 / Math.sin(-P.pitch)); this.look(dt, t, P, C); return null;
+  }
+  // 重いサンタの下で、氷が割れる
+  crack(P, game) { const m = this.man; this.state = 'sink'; this.st = 0; this.broke = m.pos.clone(); this.hole.position.set(m.pos.x, POND.y, m.pos.z); this.hole.visible = true; this.steps.wipe(this.hole.position, HOLE); this.holes.wipe(this.hole.position, HOLE); this.hat.position.set(m.pos.x + .5, POND.y + .02, m.pos.z - .4); this.want = 0; snd.ice(game.calm ? .4 : 1, true); if (!game.calm) game.punch = .8; }
+  sink(dt, t) { const m = this.man; this.crk += dt; m.pos.y = POND.y - 4.2 * Math.max(0, this.st - .35) ** 1.6; m.tilt = .22 * Math.min(1, this.st * 2); if (this.st > 1.9) { this.state = 'gone'; m.g.visible = false; this.hat.visible = true; } }
+  grab(P, game) { this.state = 'grab'; this.st = 0; this.want = 1; game.hold(); this.q = 0; const m = this.man; this.gy = Math.atan2(P.pos.x - m.pos.x, P.pos.z - m.pos.z); if (game.calm) snd.breath(true); else { snd.roar(); snd.bang(); game.punch = 1.1; navigator.vibrate?.([60, 30, 200]); } }
+  // つかまる: 顔が目の前で開き、袋をかぶせられる
+  hold(dt, t, P, game) {
+    const m = this.man, C = game.calm, L = GRAB * (C ? 1.7 : 1), k = Math.min(1, this.st / (C ? 1 : .22)), want = Math.atan2(-(m.pos.x - P.pos.x), -(m.pos.z - P.pos.z)); P.yaw += wrap(want - P.yaw) * (1 - Math.exp(-(C ? 4 : 16) * dt)); P.pitch += (.04 - P.pitch) * (1 - Math.exp(-8 * dt)); m.yaw = this.gy;
+    const near = Math.min(1, this.st / (L * .55)) ** 2, D = 1.85 - near * .42, x = P.pos.x - Math.sin(this.gy) * D, z = P.pos.z - Math.cos(this.gy) * D; m.pos.x += (x - m.pos.x) * k; m.pos.z += (z - m.pos.z) * k; m.pos.y = floor(P.pos.x, P.pos.z) - (.86 - near * .22) * k; m.tilt = .07 * Math.sin(t * 3); m.jaw = Math.max(m.jaw, Math.min(1, this.st / (C ? 1.6 : .35))); m.pose(t, C); this.focus = D - .72; this.want = 1; this.look(dt, t, P, C);
+    const u = (this.st - L * .55) / (L * .4); if (u > 0) { if (!this.sack.visible) snd.cloth(C ? .3 : 1); this.sack.visible = true; this.sack.position.set(0, 1.35 - 1.35 * Math.min(1, u), 0); this.shut = Math.max(0, u - 1) * 6; } return this.st > L ? 'lost' : null;
+  }
+  // 雪だるまと、降る雪。見ていない間に、頭だけがこちらを向く。氷が割れたあとは、みな穴を見る
+  look(dt, t, P, C) {
+    this.fu.t.value = t; this.fu.h.value = innerHeight; for (const o of this.l) { const a = this.broke || P.pos, see = this.seen(o.x, o.z, P, .15), v = Math.max(-2.6, Math.min(2.6, wrap(Math.atan2(a.x - o.x, a.z - o.z) - o.yaw))); if (!see || o.open) o.hy += wrap(v - o.hy) * (1 - Math.exp(-(o.open ? C ? 1 : 3 : 2) * dt)); o.h.rotation.y = o.hy; if (o.open) { o.open += dt; o.u.value = Math.min(1, o.open / (C ? 7 : 3)); } }
+    if (this.bit.length) { const M = new THREE.Matrix4(); this.bits.count = this.bit.length; this.bit.forEach((b, i) => { b.v.y -= 9.8 * dt; b.p.addScaledVector(b.v, dt); const y = floor(b.p.x, b.p.z) + .03; if (b.p.y < y) { b.p.y = y; b.v.set(0, 0, 0); } this.bits.setMatrixAt(i, M.compose(b.p, new THREE.Quaternion(), V(b.s, b.s, b.s))); }); this.bits.instanceMatrix.needsUpdate = true; } if (this.hat.visible) { this.hat.position.y = POND.y + .03 + Math.sin(t * 1.3) * .015; this.hat.rotation.y = t * .06; }
+  }
+  title(dt, T, P, cam) { const a = this.a0 + .1 + Math.sin(T * .08) * .07, p = this.post, s = Math.sin(this.a0), c = Math.cos(this.a0), n = cam.aspect < 1; cam.position.set(p.x + Math.sin(a) * 6.2 - c * -.9, 0, p.z + Math.cos(a) * 6.2 + s * -.9); cam.position.y = height(cam.position.x, cam.position.z) + 1.5; cam.fov = n ? 74 : 56; cam.updateProjectionMatrix(); cam.lookAt(p.x, p.y + 2.1, p.z); P.pos.copy(cam.position); this.man.pose(T, true); this.look(dt, T, P, true); return 6; }
+  // 描画プログラムの準備用に、隠してある物をすべて出す
+  ready(P) { for (const o of this.warm) o.visible = true; this.bits.count = 1; this.steps.put(this.start.x, this.start.z, 0); this.holes.put(this.start.x, this.start.z, 0); P.pos.copy(this.start); this.look(.016, 0, P, true); }
+}

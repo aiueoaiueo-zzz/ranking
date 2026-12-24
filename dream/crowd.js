@@ -9,7 +9,8 @@ export function crowdHead(name, lod) {
   const g = new THREE.BufferGeometry(), f = (a, k) => new THREE.Float32BufferAttribute(a, k); g.setAttribute('position', f(o.p, 3)); g.setAttribute('normal', f(o.n, 3)); g.setAttribute('rest', g.attributes.position); g.setAttribute('restN', g.attributes.normal); g.setAttribute('info', new THREE.BufferAttribute(new Uint8Array(o.i), 4, true)); g.setIndex(o.ix); return g;
 }
 // 太陽だと思われている大きな頭。口が開く
-export function sunHead() { const s = A.crowd.sun, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.N, 3)); g.setAttribute('rest', g.attributes.position); g.setAttribute('restN', g.attributes.normal); g.setAttribute('info', new THREE.BufferAttribute(s.I, 4, true)); g.setIndex(new THREE.BufferAttribute(s.F, 1)); g.morphTargetsRelative = true; g.morphAttributes.position = [new THREE.BufferAttribute(s.J, 3)]; return g; }
+export const sunHead = () => rawHead('sun');
+export function rawHead(name) { const s = A.crowd[name], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.N, 3)); g.setAttribute('rest', g.attributes.position); g.setAttribute('restN', g.attributes.normal); g.setAttribute('info', new THREE.BufferAttribute(s.I, 4, true)); g.setIndex(new THREE.BufferAttribute(s.F, 1)); if (s.J) { g.morphTargetsRelative = true; g.morphAttributes.position = [new THREE.BufferAttribute(s.J, 3)]; } return g; }
 // 赤い涙。0 で乾いた顔、1 であごまで流れきる。u があれば1体用、なければ群れ用（個体ごとの属性 iOp）
 export function tearSkin(u, lite, shut) {
   const [ex, ey] = A.crowdEyes[0].map((v) => Math.abs(v).toFixed(3)), S = [[-.075, .021, 1, 1.3], [.012, .03, 1.15, 0], [.082, .016, .72, 2.6], [-.03, .013, .85, 4.1]]; // 横のずれ、太さ、速さ、うねり

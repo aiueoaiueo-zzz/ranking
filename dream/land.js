@@ -8,7 +8,7 @@ export const FIELDS = [
   { id: 'forest', at: at(0), low: C3(.075, .095, .09), high: C3(.70, .645, .79), den: .030, gr: C3(.42, .48, .27), amb: 1, sun: C3(.95, .88, 1) },
   { id: 'flower', at: at(72), low: C3(.23, .125, .06), high: C3(.92, .575, .36), den: .0165, gr: C3(.80, .60, .28), amb: .95, sun: C3(1.35, .92, .5) },
   { id: 'marsh', at: at(144), low: C3(.018, .042, .052), high: C3(.13, .25, .31), den: .026, gr: C3(.30, .36, .26), amb: .42, sun: C3(.35, .55, .66) },
-  { id: 'snow', at: at(216), low: C3(.36, .30, .42), high: C3(.80, .60, .72), den: .021, gr: C3(.62, .55, .45), amb: 1.05, sun: C3(1.05, .78, .95) },
+  { id: 'snow', at: at(216), low: C3(.17, .135, .23), high: C3(.66, .40, .47), den: .019, gr: C3(.62, .55, .45), amb: .72, sun: C3(1.0, .62, .62) },
   { id: 'bed', at: at(288), low: C3(.10, .12, .19), high: C3(.42, .47, .66), den: .019, gr: C3(.42, .47, .44), amb: .75, sun: C3(.72, .82, 1.15) },
 ];
 const HUB = { low: C3(.075, .085, .095), high: C3(.40, .37, .46), den: .018, gr: C3(.50, .50, .30), amb: .6, sun: C3(.62, .58, .68) };
@@ -16,12 +16,18 @@ export const rng = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s 
 export const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const wob = (x, z) => Math.sin(x * .061 + z * .043) * 5 + Math.sin(z * .083 - x * .05) * 4;
 // 1ステージ=1つの土地。その土地が果てまで続く
-export const STAGE = { k: 0, r: 46 };
+export const STAGE = { k: 0, n: 0, r: 46 }; // k:土地、n:何番目のステージか
+export const ORDER = [0, 1, 3];
+// 雪原の池。氷の上は歩ける
+export const POND = { x: FIELDS[3].at[0] - 3, z: FIELDS[3].at[1] + 4, r: 11, y: -.85 };
+export const pondD = (x, z) => { const a = Math.atan2(z - POND.z, x - POND.x); return Math.hypot(x - POND.x, z - POND.z) - .8 * Math.sin(a * 3) - .5 * Math.sin(a * 5 + 1); }; // 池の中心からの、ふちのゆがみを除いた距離
+export const floor = (x, z) => STAGE.k === 3 && pondD(x, z) < POND.r + .5 ? Math.max(POND.y, height(x, z)) : height(x, z);
 export const weight = (k, x, z) => { if (STAGE.k >= 0) return k === STAGE.k ? 1 : 0; const [a, b] = FIELDS[k].at; return 1 - ss(44, 76, Math.hypot(x - a, z - b) + wob(x, z)); };
 export function height(x, z) {
   const r = Math.hypot(x, z), hub = ss(4, 24, r); let h = hub * (.55 * Math.sin(x * .052 + 1) * Math.cos(z * .047) + .22 * Math.sin(x * .16 + z * .11) + .07 * Math.sin(x * .55 - z * .4) * Math.sin(z * .6));
   const m = FIELDS[2].at, dm = Math.hypot(x - m[0], z - m[1]) + wob(x, z) * .6, k = 1 - ss(38, 56, dm); h = h * (1 - k) + k * (-.42 + .09 * Math.sin(x * .3) * Math.sin(z * .27)); h += .5 * Math.exp(-(((dm - 60) / 9) ** 2));
   const b = FIELDS[4].at, db = Math.hypot(x - b[0], z - b[1]); h += 7.5 * Math.exp(-((db / 27) ** 2));
+  if (STAGE.k === 3) { const d = pondD(x, z), q = 1 - ss(POND.r - .2, POND.r + 7, d); return h * (1 - q) + q * POND.y - 9 * ss(-POND.r, 3 - POND.r, -d); }
   if (STAGE.k >= 0) return h; return h + ss(EDGE - 8, EDGE + 32, r + wob(x, z) * .5) * 22;
 }
 export const WATER = -.16;
@@ -33,11 +39,11 @@ export function pathDist(x, z) { let m = 1e9; for (const [a, b, c, d] of segs) {
 // 障害物（円）
 const hash = new Map(), hk = (x, z) => Math.floor(x / 6) * 1000 + Math.floor(z / 6);
 // ステージを切り替える前に、前の土地の記録を消す
-export function setStage(k) { STAGE.k = k; hash.clear(); STUMPS.length = HEADS.length = 0; BARE.length = 0; const [x, z] = FIELDS[k].at; BARE.push(k ? [x + 1.2, z + 1.6] : [x + 1.6, z - 2]); }
+export function setStage(n) { const k = ORDER[n]; STAGE.k = k; STAGE.n = n; hash.clear(); STUMPS.length = HEADS.length = 0; BARE.length = 0; const [x, z] = FIELDS[k].at; if (k !== 3) BARE.push(k ? [x + 1.2, z + 1.6] : [x + 1.6, z - 2]); }
 export function block(x, z, r, off) { const o = { x, z, r, off }; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = hk(x + i * 6, z + j * 6); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(o); } return o; }
 export function collide(p, r) { for (const o of hash.get(hk(p.x, p.z)) || []) { if (o.off) continue; const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), m = o.r + r; if (d < m && d > 1e-4) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); } } }
 export const solidAt = (x, z) => (hash.get(hk(x, z)) || []).some((o) => !o.off && Math.hypot(o.x - x, o.z - z) < o.r);
-export const clearAt = (x, z, r) => !(hash.get(hk(x, z)) || []).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
+export const clearAt = (x, z, r) => !(STAGE.k === 3 && pondD(x, z) < POND.r + 2 + r) && !(hash.get(hk(x, z)) || []).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
 
 // 幹・枝・葉を1本にまとめる
 class Tree {
@@ -80,7 +86,7 @@ export class Land {
   }
   maps() { // 地形の情報をテクスチャにし、草のシェーダーから読む
     const a = new Float32Array(MN * MN * 4), b = new Float32Array(MN * MN * 4), H = THREE.DataUtils.toHalfFloat, ha = new Uint16Array(a.length), hb = new Uint16Array(a.length); this.raw = [a, b];
-    for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) { const x = ((i + .5) / MN - .5) * EXT, z = ((j + .5) / MN - .5) * EXT, o = (j * MN + i) * 4, pd = Math.hypot(x, z) < 230 ? Math.min(20, pathDist(x, z)) : 20; a[o] = height(x, z); a[o + 1] = Math.min(pd, ...BARE.map(([u, v]) => Math.hypot(x - u, z - v) * .8)); a[o + 2] = weight(0, x, z); a[o + 3] = weight(1, x, z); b[o] = weight(2, x, z); b[o + 1] = weight(3, x, z); b[o + 2] = weight(4, x, z); b[o + 3] = 1; }
+    for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) { const x = ((i + .5) / MN - .5) * EXT, z = ((j + .5) / MN - .5) * EXT, o = (j * MN + i) * 4, pd = STAGE.k !== 3 && Math.hypot(x, z) < 230 ? Math.min(20, pathDist(x, z)) : 20; a[o] = height(x, z); a[o + 1] = Math.min(pd, ...BARE.map(([u, v]) => Math.hypot(x - u, z - v) * .8)); a[o + 2] = weight(0, x, z); a[o + 3] = weight(1, x, z); b[o] = weight(2, x, z); b[o + 1] = weight(3, x, z); b[o + 2] = weight(4, x, z); b[o + 3] = 1; }
     for (let i = 0; i < a.length; i++) { ha[i] = H(a[i]); hb[i] = H(b[i]); }
     [this.tA, this.tB] = [ha, hb].map((d) => { const t = new THREE.DataTexture(d, MN, MN, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
   }

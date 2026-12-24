@@ -3,8 +3,8 @@ export const A = {};
 const url = (n) => new URL('./assets/' + n, import.meta.url).href;
 export async function loadAll(progress) {
   const names = ['plaster.jpg', 'plaster_n.jpg', 'fern.webp', 'dirt.jpg', 'dirt_n.jpg', 'grass.jpg', 'oak.jpg', 'oak_n.jpg', 'pine.jpg', 'leaf_pine.webp', 'leaf_ash.webp', 'far.webp', 'cloth.jpg', 'cloth_n.jpg'];
-  let done = 0; const tick = (v) => { progress(++done / (names.length + 3)); return v; }, L = new THREE.TextureLoader(), get = (n, t) => fetch(url(n)).then((r) => { if (!r.ok) throw new Error(n); return r[t](); }).then(tick);
-  const [hm, ej, cj] = await Promise.all([get('head.json', 'json'), get('env.json', 'json'), get('crowd.json', 'json'),
+  let done = 0; const tick = (v) => { progress(++done / (names.length + 4)); return v; }, L = new THREE.TextureLoader(), get = (n, t) => fetch(url(n)).then((r) => { if (!r.ok) throw new Error(n); return r[t](); }).then(tick);
+  const [hm, ej, cj, sj] = await Promise.all([get('head.json', 'json'), get('env.json', 'json'), get('crowd.json', 'json'), get('snow.json', 'json'),
     ...names.map(async (n) => { const t = await L.loadAsync(url(n)); if (!n.includes('_n')) t.colorSpace = /^(plaster|cloth)/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; A[n.split('.')[0]] = t; tick(); })]);
   const buf = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer, hb = buf(hm.data), eb = buf(ej.data), em = ej.acc;
   const T = { float32: Float32Array, int8: Int8Array, int16: Int16Array, uint8: Uint8Array, uint16: Uint16Array, uint32: Uint32Array };
@@ -17,7 +17,7 @@ export async function loadAll(progress) {
   A.shut = normals(f('shutP'), h('shutI')); A.open = normals(f('openP'), h('openI')); A.depth = hm.depth;
   for (const [g, k] of [[hg, 'info'], [lg, 'linfo'], [A.shut, 'shutF'], [A.open, 'openF']]) { g.setAttribute('info', new THREE.BufferAttribute(h(k), 4, true)); g.setAttribute('rest', g.attributes.position); g.setAttribute('restN', g.attributes.normal.clone()); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.4; }
   A.head = hg; A.headLow = lg; A.eyes = hm.eyes;
-  { const cb = buf(cj.data); A.crowd = {}; for (const k in cj.acc) { const [o, n, t] = cj.acc[k], d = new T[t](cb, o, n), id = k.slice(0, -1), f = k.at(-1); (A.crowd[id] ||= {})[f] = f === 'P' || f === 'J' ? Float32Array.from(d, (v) => v * cj.q) : f === 'N' ? Float32Array.from(d, (v) => v / 127) : f === 'I' ? d : d; } for (const k in A.crowd) { const c = A.crowd[k]; c.F_ = c.F; c.F = c.I; c.I = c.F_; } A.crowdEyes = cj.eyes; }
+  A.crowd = {}; for (const j of [cj, sj]) { const cb = buf(j.data); for (const k in j.acc) { const [o, n, t] = j.acc[k], d = new T[t](cb, o, n), id = k.slice(0, -1), f = k.at(-1); (A.crowd[id] ||= {})[f] = f === 'P' || f === 'J' ? Float32Array.from(d, (v) => v * j.q) : f === 'N' ? Float32Array.from(d, (v) => v / 127) : f === 'I' ? d : d; } } for (const k in A.crowd) { const c = A.crowd[k]; c.F_ = c.F; c.F = c.I; c.I = c.F_; } A.crowdEyes = cj.eyes; A.snowEyes = sj.eyes;
 }
 
 // 霧: 見上げるほど明るい空の色に溶ける。色と濃さは土地ごとに混ざる（fogNear=濃さ, fogFar=高い所の色を1つに詰めた値）
@@ -55,7 +55,7 @@ export function skin(o = {}) {
       if(part>.5)c=part>1.5?mix(vec3(.50,.43,.30),vec3(.68,.62,.48),p2.r)*(.35+cav*.8):vec3(.15,.035,.035)*(.6+p2.r*.6);
       c*=mix(.32,1.,smoothstep(.05,.85,cav));if(part>2.5)c=vec3(.02,.014,.012);diffuseColor.rgb*=c;${o.tint ? `diffuseColor.rgb*=vec3(${o.tint});` : ''}${o.color || ''}`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=part>2.5?.08:part>.5?${o.dry ? '.85' : '.28'}:clamp(pl.b*.95+.05,.36,.9)-drip*.12;${o.rough || ''}`)
-      .replace('#include <normal_fragment_maps>', o.lite ? '' : `if(part<.5){vec2 a=(texture2D(pN,vR.zy*.62).xy*2.-1.)*tw.x,b=(texture2D(pN,vR.xz*.62+.37).xy*2.-1.)*tw.y,d=(texture2D(pN,vR.xy*.62+.71).xy*2.-1.)*tw.z;
+      .replace('#include <normal_fragment_maps>', o.lite || o.sleek ? '' : `if(part<.5){vec2 a=(texture2D(pN,vR.zy*.62).xy*2.-1.)*tw.x,b=(texture2D(pN,vR.xz*.62+.37).xy*2.-1.)*tw.y,d=(texture2D(pN,vR.xy*.62+.71).xy*2.-1.)*tw.z;
         vec2 a2=(texture2D(pN,vR.zy*2.3).xy*2.-1.)*tw.x,d2=(texture2D(pN,vR.xy*2.3+.71).xy*2.-1.)*tw.z;
         vec3 o=vec3(b.x+d.x+d2.x*.45,a.y+d.y+(a2.y+d2.y)*.45,a.x+b.y+a2.x*.45);normal=normalize(normal+normalMatrix*o*.55${o.dry ? '/length(normalMatrix[0])' : ''});}`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(.45,1.,cav);reflectedLight.indirectSpecular*=cav*cav;reflectedLight.directDiffuse*=mix(.6,1.,cav);');
