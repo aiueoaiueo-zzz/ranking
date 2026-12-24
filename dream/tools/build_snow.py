@@ -60,23 +60,23 @@ def put(k, a, t):
     acc[k] = [len(blob), int(a.size), a.dtype.name]; blob.extend(a.tobytes())
 SC, O = 1 / 11.07, np.array([0, 3.6, 3.2]); LIP = [i for i in json.load(open(f'{src}/vertex_indices.json'))['idx_to_landmark_verts'][48:68]]
 PART = np.zeros(len(V)); PART[11248:17039] = 80; PART[13294:14062] = 0; PART[17039:21451] = 160  # 口の中、歯
-def face(name, warp, expr, tris, cut, jaw=None, wr=None, fine=0, teeth=0, mouth=True):
+def face(name, warp, expr, tris, cut, moves=None, wr=None, fine=0, teeth=0, mouth=True):
     keep = np.zeros(len(V), bool); keep[:11248] = True; keep[11248:13294] = mouth; keep[14062:21451] = teeth > 0
-    P0 = warp(V + expr); J0 = warp(V + expr + jaw) - P0 if jaw is not None else np.zeros_like(P0); part = PART.copy(); lipP = P0[LIP]
+    P0 = warp(V + expr); moves = moves or {}; J0 = np.hstack([np.zeros((len(V), 0))] + [warp(V + expr + m) - P0 for m in moves.values()]); part = PART.copy(); lipP = P0[LIP]
     for a, b in ((21451, 23021), (23021, 24591)): e = (P0[a:b] - O) * SC; mn, mx = e.min(0), e.max(0); eyes.setdefault(name, []).append([*((mn + mx) / 2).tolist(), float((mx - mn).mean() / 2)])
     F = F0[(F0 < 21451).all(1)]; F = F[keep[F].all(1)]; F = F[(P0[F][:, :, 1] > cut).all(1)]; groups = [(F[(F < 17039).all(1)], tris)] + ([(F[(F >= 17039).all(1)], teeth)] if teeth else []); oP, oN, oI, oF, oJ = [], [], [], [], []; base = 0
     for g, (Fg, nt) in enumerate(groups):
         u = np.unique(Fg); rm = -np.ones(len(V), int); rm[u] = np.arange(len(u)); f = rm[Fg]; D = np.hstack([P0[u], J0[u], part[u][:, None]])
         if g == 0:
             for _ in range(fine):  # しわを刻めるよう、顔の前面だけ細かくする
-                c = D[f][:, :, :3].mean(1); sel = np.where((c[:, 2] > 4) & (D[f][:, :, 6].max(1) == 0))[0]; D, f = sub(D, f, sel)
-            if wr: n = normals(D[:, :3], f); D[:, :3] += n * (wr(D[:, :3]) * (D[:, 6] == 0))[:, None]
+                c = D[f][:, :, :3].mean(1); sel = np.where((c[:, 2] > 4) & (D[f][:, :, -1].max(1) == 0))[0]; D, f = sub(D, f, sel)
+            if wr: n = normals(D[:, :3], f); D[:, :3] += n * (wr(D[:, :3]) * (D[:, -1] == 0))[:, None]
         Q = (D[:, :3] - O) * SC; N = normals(Q, f); A = ao(Q, f, N) if g == 0 else np.full(len(Q), .85); lip = np.clip(1 - cKDTree((lipP - O) * SC).query(Q)[0] / .05, 0, 1)
         v, t = fs.simplify(Q.astype(np.float32), f.astype(np.int32), max(0, 1 - nt / len(f)), agg=3); j = cKDTree(Q).query(v)[1]
-        oP.append(v); oN.append(N[j]); oI.append(t + base); base += len(v); oF.append(np.stack([A[j] * 255, lip[j] * 255, np.round(D[j, 6] / 80) * 80, j * 0], 1)); oJ.append(D[j, 3:6] * SC)
+        oP.append(v); oN.append(N[j]); oI.append(t + base); base += len(v); oF.append(np.stack([A[j] * 255, lip[j] * 255, np.round(D[j, -1] / 80) * 80, j * 0], 1)); oJ.append(D[j, 3:-1] * SC)
     v, t = np.vstack(oP), np.vstack(oI); print(name, len(v), len(t), 'bbox', v.min(0).round(2), v.max(0).round(2), 'eyes', np.round(eyes[name], 2).tolist(), 'lip', ((lipP.mean(0) - O) * SC).round(2))
     put(name + 'P', np.round(v * 8000), 'i2'); put(name + 'N', np.round(np.vstack(oN) * 127), 'i1'); put(name + 'I', t, 'u2'); put(name + 'F', np.vstack(oF), 'u1')
-    if jaw is not None: put(name + 'J', np.round(np.vstack(oJ) * 8000), 'i2')
+    for i, k in enumerate(moves): put(name + k, np.round(np.vstack(oJ)[:, i * 3:i * 3 + 3] * 8000), 'i2')
 def sub(D, f, sel):  # 選んだ三角形を4分割。境目に穴があかないよう、隣は辺で割る
     s = np.zeros(len(f), bool); s[sel] = True; e = np.sort(np.vstack([f[s][:, [0, 1]], f[s][:, [1, 2]], f[s][:, [2, 0]]]), 1); ue = np.unique(e, axis=0); mid = {tuple(k): len(D) + i for i, k in enumerate(ue)}; D = np.vstack([D, D[ue].mean(1)]); o = []
     for a, b, c in f:
@@ -86,7 +86,8 @@ def sub(D, f, sel):  # 選んだ三角形を4分割。境目に穴があかな�
         else:
             poly = [a] + ([m[0]] if m[0] is not None else []) + [b] + ([m[1]] if m[1] is not None else []) + [c] + ([m[2]] if m[2] is not None else []); r = next(i for i, x in enumerate(poly) if x >= len(D) - len(ue)); poly = poly[r:] + poly[:r]; o += [[poly[0], poly[i], poly[i + 1]] for i in range(1, len(poly) - 1)]
     return D, np.array(o)
-face('old', old, mix(eyeWide=1.1, browDown=.5, browInnerUp=.5, mouthSmile=.75, mouthUpperUp=.55, mouthLowerDown=.6, noseSneer=.5, jawOpen=.13), 13000, -9.6, mix(jawOpen=1.05, mouthSmile=-.5, mouthFunnel=.2), wrinkle, 1, 2600)
+face('old', old, mix(eyeWide=1.1, browDown=.5, browInnerUp=.5, mouthSmile=.75, mouthUpperUp=.55, mouthLowerDown=.6, noseSneer=.5, jawOpen=.13), 13000, -9.6, {'J': mix(jawOpen=1.05, mouthSmile=-.5, mouthFunnel=.2)}, wrinkle, 1, 2600)
 face('doll', doll, mix(eyeWide=.7, mouthPucker=.35), 5200, -9.2, mouth=False)
-face('gaunt', gaunt, mix(eyeBlink=1, jawOpen=1.25, browInnerUp=1, mouthFunnel=.55), 4600, -14)
+# J:口を開く S:にやりと笑う E:目を開く
+face('gaunt', gaunt, mix(eyeBlink=1, browInnerUp=.7, jawOpen=.06), 8000, -13, {'J': mix(jawOpen=1.35, mouthFunnel=.6, browDown=.5), 'S': mix(mouthSmile=2.1, mouthUpperUp=.75, mouthLowerDown=.75, mouthStretch=.7, cheekSquint=.9, cheekPuff=.3, jawOpen=.10, browInnerUp=-.7, browDown=.5, browOuterUp=1), 'E': mix(eyeBlink=-1, eyeWide=.9)}, None, 0, 2200)
 json.dump({'q': 1 / 8000, 'acc': acc, 'eyes': eyes, 'data': base64.b64encode(bytes(blob)).decode()}, open(f'{out}/snow.json', 'w')); print(len(blob) // 1024, 'KB')

@@ -43,7 +43,7 @@ export class Sleeper {
         this.heat = near && game.lit && this.pos.distanceTo(P.pos) < 5 ? this.heat + dt : 0; if (this.heat > 1.6) game.provoke(this); } // 火を近づけつづける
     } else if (S === 'glare') { // 目を見開く
       look = true; w.blink = 0; w.wide = Math.min(C ? .8 : 1.7, this.t * 6); wk = C ? 2.5 : 14; bk = C ? 2.5 : 20; if (this.guard) this.pos.y = damp(this.pos.y, this.home.y, 3.2, dt); this.q.slerp(this.facing(P), 1 - Math.exp(-(C ? 1 : 2.4) * dt));
-      if (this.t > (C ? 1.4 : .95)) { if (this.dist < RANGE + 1 || this.guard) { this.set('reach'); game.grab(this); } else { this.set('short'); snd.stone(game.pan(this.base.x, this.base.z), C ? .3 : .9); if (!C) snd.growl(game.pan(this.base.x, this.base.z), .5); } }
+      if (this.t > (C ? 1.4 : .95)) { if (this.dist < RANGE + 1 || this.guard) { this.set('reach'); game.grab(this); } else { this.set('short'); } }
     } else if (S === 'reach' || S === 'hold' || S === 'gulp') { // 枝がのびて、目の前へ
       look = true; const T = { reach: C ? .9 : .3, hold: C ? .25 : .3, gulp: C ? .5 : .32 }[S], u = Math.min(1, this.t / T), e = C ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3;
       const straight = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, Math.atan2(-P.fwd.x, -P.fwd.z), Math.PI + Math.sin(t * 1.3) * .04, 'YXZ')); this.q.slerp(straight, 1 - Math.exp(-(C ? 7 : 16) * dt)); // 口を真正面に向ける

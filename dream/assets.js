@@ -17,7 +17,7 @@ export async function loadAll(progress) {
   A.shut = normals(f('shutP'), h('shutI')); A.open = normals(f('openP'), h('openI')); A.depth = hm.depth;
   for (const [g, k] of [[hg, 'info'], [lg, 'linfo'], [A.shut, 'shutF'], [A.open, 'openF']]) { g.setAttribute('info', new THREE.BufferAttribute(h(k), 4, true)); g.setAttribute('rest', g.attributes.position); g.setAttribute('restN', g.attributes.normal.clone()); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.4; }
   A.head = hg; A.headLow = lg; A.eyes = hm.eyes;
-  A.crowd = {}; for (const j of [cj, sj]) { const cb = buf(j.data); for (const k in j.acc) { const [o, n, t] = j.acc[k], d = new T[t](cb, o, n), id = k.slice(0, -1), f = k.at(-1); (A.crowd[id] ||= {})[f] = f === 'P' || f === 'J' ? Float32Array.from(d, (v) => v * j.q) : f === 'N' ? Float32Array.from(d, (v) => v / 127) : f === 'I' ? d : d; } } for (const k in A.crowd) { const c = A.crowd[k]; c.F_ = c.F; c.F = c.I; c.I = c.F_; } A.crowdEyes = cj.eyes; A.snowEyes = sj.eyes;
+  A.crowd = {}; for (const j of [cj, sj]) { const cb = buf(j.data); for (const k in j.acc) { const [o, n, t] = j.acc[k], d = new T[t](cb, o, n), id = k.slice(0, -1), f = k.at(-1); (A.crowd[id] ||= {})[f] = 'PJSE'.includes(f) ? Float32Array.from(d, (v) => v * j.q) : f === 'N' ? Float32Array.from(d, (v) => v / 127) : f === 'I' ? d : d; } } for (const k in A.crowd) { const c = A.crowd[k]; c.F_ = c.F; c.F = c.I; c.I = c.F_; } A.crowdEyes = cj.eyes; A.snowEyes = sj.eyes;
 }
 
 // 霧: 見上げるほど明るい空の色に溶ける。色と濃さは土地ごとに混ざる（fogNear=濃さ, fogFar=高い所の色を1つに詰めた値）
