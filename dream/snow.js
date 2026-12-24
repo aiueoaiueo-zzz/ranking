@@ -124,7 +124,7 @@ export class Snow {
     this.mid = D < MID ? this.mid + dt : Math.max(0, this.mid - dt * .5); if (D < MID && Math.floor(this.mid / 3) !== Math.floor((this.mid - dt) / 3)) snd.ice(.2 + this.mid * .05); const s = Math.min(1, Math.max(this.mid / STAY, (this.calls - 1) / CALLS)); B.stir += (s * .8 - B.stir) * (1 - Math.exp(-2 * dt)); if (this.calls >= CALLS || this.mid >= STAY) { B.wake(P); this.burst(); if (!game.calm) game.punch = .6; }
   }
   // 顔が起き上がった所の氷が割れて、破片が飛ぶ
-  burst() { for (let i = 0; i < 26; i++) { const h = this.beast.h[i % 3].home, a = Math.random() * 6.28, d = .6 + Math.random(); this.bit[i] = { p: V(h.x + Math.cos(a) * d, POND.y + .1, h.z + Math.sin(a) * d), v: V(Math.cos(a) * 1.6, 2.5 + Math.random() * 3, Math.sin(a) * 1.6), s: 1 + Math.random() * 2.2 }; } this.hole.visible = true; this.hole.scale.setScalar(.01); }
+  burst() { for (let i = 0; i < 26; i++) { const h = this.beast.h[i % 3].home, a = Math.random() * 6.28, d = .6 + Math.random(); this.bit[i] = { p: V(h.x + Math.cos(a) * d, POND.y + .1, h.z + Math.sin(a) * d), v: V(Math.cos(a) * 1.6, 2.5 + Math.random() * 3, Math.sin(a) * 1.6), s: 1 + Math.random() * 2.2, ice: new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 1.7, i * 2.3, i)) }; } this.hole.visible = true; this.hole.scale.setScalar(.01); }
   // サンタが燃える。黒くこげて、立ったまま動かなくなる
   ignite(game) { const m = this.man; this.state = 'burn'; this.st = 0; this.q = 0; m.k = 1; m.pos.y = floor(m.pos.x, m.pos.z); this.broke = m.pos.clone(); this.want = 0; snd.fire(game.pan(m.pos.x, m.pos.z), game.calm ? .35 : .8, 6); }
   burn(dt, t, C) {
@@ -149,7 +149,7 @@ export class Snow {
   // 雪だるまと、降る雪。見ていない間に、頭だけがこちらを向く。サンタが燃えたら、みなそれを見る
   look(dt, t, P, C) {
     this.fu.t.value = t; this.fu.h.value = innerHeight; for (const o of this.l) { const a = this.broke || P.pos, see = this.seen(o.x, o.z, P, .15), v = Math.max(-2.6, Math.min(2.6, wrap(Math.atan2(a.x - o.x, a.z - o.z) - o.yaw))); if (!see || o.open) o.hy += wrap(v - o.hy) * (1 - Math.exp(-(o.open ? C ? 1 : 3 : 2) * dt)); o.h.rotation.y = o.hy; if (o.open) { o.open += dt; o.u.value = Math.min(1, o.open / (C ? 7 : 3)); } }
-    if (this.bit.length) { const M = new THREE.Matrix4(); this.bits.count = this.bit.length; this.bit.forEach((b, i) => { b.v.y -= 9.8 * dt; b.p.addScaledVector(b.v, dt); const y = floor(b.p.x, b.p.z) + .03; if (b.p.y < y) { b.p.y = y; b.v.set(0, 0, 0); } this.bits.setMatrixAt(i, M.compose(b.p, new THREE.Quaternion(), V(b.s, b.s, b.s))); }); this.bits.instanceMatrix.needsUpdate = true; }
+    if (this.bit.length) { const M = new THREE.Matrix4(); this.bits.count = this.bit.length; this.bit.forEach((b, i) => { b.v.y -= 9.8 * dt; b.p.addScaledVector(b.v, dt); const y = floor(b.p.x, b.p.z) + .03; if (b.p.y < y) { b.p.y = y; b.v.set(0, 0, 0); } this.bits.setMatrixAt(i, M.compose(b.p, b.ice || new THREE.Quaternion(), b.ice ? V(b.s * 1.5, b.s * .22, b.s * .9) : V(b.s, b.s, b.s))); }); this.bits.instanceMatrix.needsUpdate = true; }
     if (this.hole.visible) { this.hole.scale.setScalar(Math.min(2.2, this.hole.scale.x + dt * 1.1)); }
   }
   title(dt, T, P, cam) { const a = this.a0 + .1 + Math.sin(T * .08) * .07, p = this.post, s = Math.sin(this.a0), c = Math.cos(this.a0), n = cam.aspect < 1; cam.position.set(p.x + Math.sin(a) * 6.2 - c * -.9, 0, p.z + Math.cos(a) * 6.2 + s * -.9); cam.position.y = height(cam.position.x, cam.position.z) + 1.5; cam.fov = n ? 74 : 56; cam.updateProjectionMatrix(); cam.lookAt(p.x, p.y + 2.1, p.z); P.pos.copy(cam.position); this.man.pose(T, true); this.look(dt, T, P, true); return 6; }
