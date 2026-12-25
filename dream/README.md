@@ -3,8 +3,8 @@
 1ステージずつ進む、ドリームコアの一人称3Dブラウザゲーム。リポジトリ直下で `python3 -m http.server 8000` を実行し、`/dream/` を開く。ゲーム内に目的の説明は出ない（ネタバレは下）。
 
 - `main.js` 進行・操作 / `land.js` 大地（起伏、道、草木、霧と光、当たり判定。`STAGE.k` で土地を選ぶ）
-- `hang.js` 森の顔 / `things.js` ライターと投げられる物 / `mouth.js` 口の中
-- `sun.js` ひまわり畑（頭の群れ、大きな頭、首のない人、同化） / `crowd.js` 頭・赤い涙・首・葉の形
+- `hang.js` 森の顔 / `blaze.js` 燃える木 / `things.js` ライターと投げられる物 / `mouth.js` 口の中
+- `sun.js` ひまわり畑（頭の群れ、大きな頭、同化） / `woman.js` 首のない大きな女の人（骨で歩く。足がついた瞬間に足音と地面のゆれ） / `crowd.js` 頭・赤い涙・首・葉の形
 - `snow.js` 雪原（足あと、追跡、池の氷、雪だるま） / `beast.js` 池の怪物と炎 / `shards.js` 割れる氷 / `santa.js` サンタのカカシの形
 - `assets.js` 素材と質感 / `post.js` 映画風の映像処理 / `sound.js` 環境音の合成とBGMの再生 / `tools/` 素材の生成スクリプト
 - 次のステージ用に残してある住人（今は読み込まない）: `booth.js` 沼の電話 / `beds.js` 寝台の丘
@@ -18,6 +18,8 @@
   - ステージの外（半径46m）へ出ようとする。霧の中から番人が下りてくる
 - 範囲の外から物を当てると、枝をのばしきっても届かず、もどっていく
 - 口のほうから覆いかぶさってくる。口に入って1.5秒で死ぬ。その間にライターをつければクリア。食われた瞬間に火は消えるので、つけ直しが必要
+- 火のついたライターで木にさわる（または1.2秒近づける）と、木が燃える。1秒ほどで森じゅうの20の顔がいっせいにこちらを見て、いっせいに枝をのばして来る。離れていても届く。そのとき、顔の群れが見える開けた所まで後ずさる
+- 顔が飛び出すときは、かならずそちらへ視点が向く（森・番人・池の怪物）。そのあいだは見まわす操作がきかない
 - ライターは3つ。毎回ちがう切り株の上にある。火は合計40秒ぶん。使い切ると別の切り株に現れる
 - さわれる物に印は出さない
 
@@ -57,10 +59,11 @@
 
 ## テスト
 
-サーバーを8123番で動かし、`node dream/tests/run.cjs`。森: `unit` 単体 / `flow` 結合（通し）/ `lag` 切り替わりの重さ。ひまわり畑: `sun` / `sunflow` / `sunlag` / `bot` 自動プレイ（逃げる・立ちすくむ・会いに行く）。雪原: `snow` / `snowflow` / `snowlag` / `snowbeast` 起こしたあとの動き方ごとの結果 / `snowbot`。1つずつ指定すると速い。Playwright が必要。
+サーバーを8123番で動かし、`node dream/tests/run.cjs`。森: `unit` 単体 / `flow` 結合（通し）/ `lag` 切り替わりの重さ / `blaze` `blazelag` 木を燃やす・歯車・はじめの画面・視点の向き。ひまわり畑: `sun` / `sunflow` / `sunlag` / `sunwalk` 女の人の歩き / `bot` 自動プレイ（逃げる・立ちすくむ・会いに行く）。雪原: `snow` / `snowflow` / `snowlag` / `snowbeast` 起こしたあとの動き方ごとの結果 / `snowbot`。1つずつ指定すると速い。Playwright が必要。
 
 ## 素材
 
+- 首のない女の人の体: [MakeHuman](https://github.com/makehumancommunity/makehuman) の人体データ（CC0）を変形。`python3 tools/build_body.py <makehuman/makehuman/data>` で `assets/body.json` を作る。服は布の計算で着せている
 - 頭部: [ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit)（MIT）を変形
 - 木・樹皮・葉・地面: [ez-tree](https://github.com/dgreenheck/ez-tree) 1.1.0（MIT。樹皮の一部は Poly Haven / TextureCan 由来）
 - three.js 0.180.0（MIT） / 石膏・布・シダ・住人の造形・音: 自作

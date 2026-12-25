@@ -2,31 +2,14 @@ import * as THREE from 'three';
 import { crowdHead, tearSkin, sunHead, neck, flap, leaf } from './crowd.js';
 import { A, Build, skin, tri } from './assets.js';
 import { FIELDS, STAGE, STUMPS, height, pathDist, rng, block, clearAt, Pool } from './land.js';
+import { Man, TALL } from './woman.js';
 import { snd } from './sound.js';
 // ステージ2: ひまわり畑。花のふりをした頭が生えていて、みな、ひときわ大きな頭を太陽だと思って見ている。
 // 大きな頭には、首から張り出した葉をのぼって届く。もぐと下に落ち、それは自分に同化し、次の太陽にされる。30秒で咲いてしまう。
 // 首のない人は、もぐ前は首を取りに来る敵。もいだあとは、太陽を引き取ってくれる唯一の相手。
-export const BLOOM = 30, GRAB = 1.5; const TALL = 1.2;
+export const BLOOM = 30, GRAB = 1.5;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = THREE.Quaternion, clamp = THREE.MathUtils.clamp, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const HS = .4, NT = 1.95, JOINT = [0, .86, .5]; // 頭の大きさ、首の先の高さ、首から頭の中心まで
-function hand() { // 指の長い手。+y が指先、+z が手のひら
-  const b = new Build(), c = 0xb9a88e; b.add(new THREE.SphereGeometry(1, 18, 14).scale(.052, .07, .024), c); b.tube([[0, -.3, -.01], [0, -.14, 0], [0, -.02, 0]], (t) => .033 - .008 * Math.sin(t * 3), c, 8, 10);
-  for (let k = 0; k < 4; k++) { const x = -.037 + k * .025, l = [.125, .15, .143, .11][k]; b.tube([[x, .045, 0], [x * 1.25, .045 + l * .4, .004], [x * 1.35, .045 + l * .78, .022], [x * 1.35, .045 + l * 1.05, .058]], (t) => .0125 - t * .004 + .0022 * Math.exp(-(((t - .38) / .06) ** 2)) + .002 * Math.exp(-(((t - .7) / .05) ** 2)) - (t > .95 ? .004 : 0), c, 18, 8); b.add(new THREE.SphereGeometry(1, 8, 6).scale(.0062, .0095, .004).translate(x * 1.35, .045 + l * 1.02, .043), 0x4a3b28); }
-  b.tube([[.04, -.02, .004], [.075, .025, .018], [.088, .07, .04]], (t) => .0145 - t * .005, c, 10, 8); return b.done();
-}
-class Man { // 首のない人。襟から、ちぎれた首が出ている
-  constructor(scene, low, headGeo, hmat) {
-    const cloth = new Build(), sk = new Build(), U = 64, W = 44, p = [], c = [], ix = [], K = new THREE.Color(0x4d4636); this.g = new THREE.Group();
-    for (let j = 0; j <= W; j++) for (let i = 0; i <= U; i++) { const v = j / W, a = i / U * 6.2832, s = Math.sin(a), co = Math.cos(a), sh = Math.min(1, v * 9), fold = (Math.sin(a * 8 + Math.sin(v * 6) * 1.4) * .5 + Math.sin(a * 15 + 2) * .25) * (.006 + v * v * .05), rx = .07 + .2 * Math.sqrt(sh) - .05 * Math.sin(Math.min(1, v * 2) * 3.14) + v * v * .16 + fold, rz = .065 + .085 * Math.sqrt(sh) + v * v * .2 + fold; p.push(s * rx, 2.47 - sh * .07 * (1 - .4 * sh) - v * 2.36 - (v > .96 ? .03 * Math.sin(a * 7) + .03 * Math.sin(a * 13) : 0), co * rz); const op = co > .985 && v < .8 ? .45 : 1, q = K.clone().multiplyScalar((.8 + .3 * Math.sin(a * 8 + Math.sin(v * 6) * 1.4)) * op * (1 - v * .35)); c.push(q.r, q.g, q.b); if (i < U && j < W) { const o = j * (U + 1) + i; ix.push(o, o + U + 1, o + 1, o + 1, o + U + 1, o + U + 2); } }
-    { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); cloth.add(g); }
-    cloth.tube([[-.1, 2.44, .09], [-.12, 2.5, -.02], [0, 2.53, -.1], [.12, 2.5, -.02], [.1, 2.44, .09]], (t) => .03 + .012 * Math.sin(t * 3.14), 0x5a523f, 20, 8); for (let k = 0; k < 5; k++) cloth.add(new THREE.CylinderGeometry(.017, .017, .012, 14).rotateX(Math.PI / 2).translate(0, 2.18 - k * .24, .145 + k * .008), 0x17130e);
-    sk.tube([[0, 2.32, -.02], [.01, 2.52, 0], [-.01, 2.68, .02], [.02, 2.78, .05]], (t) => .062 - .018 * t, 0xa07a58, 14, 12); const r = rng(7); for (let k = 0; k < 26; k++) { const a = r() * 6.28, q = .03 * Math.sqrt(r()); sk.tube([[.02 + Math.cos(a) * q, 2.75, .05 + Math.sin(a) * q], [.02 + Math.cos(a) * q * 1.8, 2.8 + r() * .05, .055 + Math.sin(a) * q * 2], [.02 + Math.cos(a) * q * 3, 2.81 + r() * .09, .06 + Math.sin(a) * q * 3]], (t) => .005 * (1 - t) + .001, k % 3 ? 0x7a2f26 : 0xb98f68, 4, 4); }
-    const cm = tri(A.cloth, A.cloth_n, 1.7, { side: THREE.DoubleSide, dirt: .75, bump: .9 }), hm = tri(A.plaster, A.plaster_n, 2.4, { rough: .62, bump: .7, dirt: .55 }); this.g.add(new THREE.Mesh(cloth.done(), cm), new THREE.Mesh(sk.done(), hm)); this.hg = hand(); this.hm = hm; this.cm = cm;
-    this.arm = [-1, 1].map((s) => { const a = new THREE.Group(), f = new THREE.Group(), b = new Build(), e = new Build(); a.position.set(s * .235, 2.36, 0); b.tube([[-s * .03, .03, 0], [0, -.05, 0], [s * .012, -.35, 0], [0, -.66, 0]], (t) => .082 - .018 * t + .005 * Math.sin(t * 24), 0x4d4636, 16, 12); e.tube([[0, .03, 0], [0, -.3, .01], [0, -.62, .02]], (t) => .066 + .008 * t + .005 * Math.sin(t * 27), 0x463f30, 14, 12); a.add(new THREE.Mesh(b.done(), cm)); f.position.y = -.65; f.add(new THREE.Mesh(e.done(), cm)); const h = new THREE.Mesh(this.hg, hm); h.position.set(0, -.78, .02); h.rotation.set(Math.PI, s > 0 ? -1.3 : 1.3, 0); h.scale.set(s * 1.45, 1.45, 1.45); f.add(h); a.add(f); a.f = f; this.g.add(a); return a; });
-    this.bloom = new THREE.Group(); this.bloom.add(new THREE.Mesh(headGeo, hmat)); this.g.scale.setScalar(TALL); this.bloom.position.set(.02, 3.02, .14); this.bloom.scale.setScalar(.4); this.g.add(this.bloom); scene.add(this.g); this.pos = V(0, 0, 0); this.yaw = 0; this.up = 0; this.walk = 0;
-  }
-  pose(dt, t) { const b = this.walk * 2.6; this.g.position.set(this.pos.x, height(this.pos.x, this.pos.z) + Math.abs(Math.sin(b)) * .035, this.pos.z); this.g.rotation.set(.05 + this.up * .05, this.yaw, Math.sin(b) * .035); this.arm.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.set(-this.up * 1.55 + Math.sin(b + i * 3.14) * .16 * (1 - this.up), 0, s * (.06 + this.up * .05 + (this.wide || 0) * .32)); a.visible = !this.near; a.f.rotation.set(-.12 - this.up * .12 + .03 * Math.sin(t * 1.3 + i), 0, -s * this.up * .22); }); }
-}
 export class Sun {
   constructor(scene, cam, low, r) {
     const [cx, cz] = this.c = FIELDS[1].at, q = rng(21); this.cam = cam; this.low = low; this.rim = STAGE.r;
@@ -48,7 +31,7 @@ export class Sun {
     this.mm = solo(); this.man = new Man(scene, low, one, this.mm);
     // カメラにつく物: もいだ花、つかむ手、視界のふちの花びら
     this.held = new THREE.Group(); this.hm = solo(); { const h = new THREE.Mesh(one, this.hm); h.position.set(0, .05, -.1); this.held.add(h); } cam.add(this.held);
-    this.hands = [-1, 1].map((s) => { const g = new THREE.Group(), h = new THREE.Mesh(this.man.hg, this.man.hm), b = new Build(); b.tube([[0, -.75, -.05], [0, -.4, -.02], [0, -.2, 0]], (t) => .062 - .012 * t + .003 * Math.sin(t * 30), 0x463f30, 12, 12); g.add(h, new THREE.Mesh(b.done(), this.man.cm)); g.scale.set(s, 1, 1); cam.add(g); return g; });
+    this.hands = [-1, 1].map((s) => { const g = new THREE.Group(), h = new THREE.Mesh(this.man.hg, this.man.hm); g.add(h); g.scale.set(s, 1, 1); cam.add(g); return g; });
     { this.rN = 40; this.ring = new THREE.InstancedMesh(flap(), tri(A.plaster, A.plaster_n, 1.6, { rough: .75, bump: .9, dirt: .25, side: THREE.DoubleSide }), this.rN); this.ring.frustumCulled = false; cam.add(this.ring); this.rj = Array.from({ length: this.rN }, () => [q(), q(), q()]); }
     this.reset();
   }
@@ -123,10 +106,11 @@ export class Sun {
     else if (S === 'come') { to = P.pos; sp = this.age < 1.2 || this.hi && D < 1.5 ? 0 : this.pace; up = ease(1 - (D - 1.5) / 5); this.want = .25 + .5 * this.k; }
     // 足音と明かりに気づく
     if (!this.tear && !this.hi && (S === 'roam' || S === 'seek')) { const ear = (P.speed > 3 ? 14 : P.speed > .5 ? 5 : 2.6) + (game.lit ? 7 : 0); if (D < ear) { this.state = 'hunt'; this.st = this.lost = 0; } this.want = Math.max(this.want, .5 * clamp(1 - D / 15, 0, 1)); }
-    if (this.stun > 0) sp = 0; if (to && S !== 'grab') { const dx = to.x - m.pos.x, dz = to.z - m.pos.z, l = Math.hypot(dx, dz) || 1; m.yaw += ang(Math.atan2(dx, dz) - m.yaw) * (1 - Math.exp(-3 * dt)); const s = Math.min(sp * dt, l); m.pos.x += dx / l * s; m.pos.z += dz / l * s; m.walk += s; this.foot += s; if (this.foot > .95) { this.foot = 0; snd.tread(pan, .75 * clamp(1.15 - D / 24, .05, 1) * (C ? .6 : 1)); } }
+    if (this.stun > 0) sp = 0; if (to && S !== 'grab') { const dx = to.x - m.pos.x, dz = to.z - m.pos.z, l = Math.hypot(dx, dz) || 1; m.yaw += ang(Math.atan2(dx, dz) - m.yaw) * (1 - Math.exp(-3 * dt)); const s = Math.min(sp * dt, l); m.pos.x += dx / l * s; m.pos.z += dz / l * s; m.walk += s; }
     m.up = damp(m.up, up, 4, dt); if (S !== 'grab' && !this.tear && !this.hi && D < 1.25 && this.stun <= 0 && !(this.on && this.age < 1.2)) this.grab(P, game);
     if (this.state === 'grab') this.hold(dt, t, P, game);
-    this.fx(dt, t, P, game); this.look(dt, t, P, C); m.pose(dt, t); this.focus = this.state === 'grab' ? 1.5 : D < 12 && (m.pos.x - P.pos.x) * P.fwd.x + (m.pos.z - P.pos.z) * P.fwd.z > 0 && !this.hi ? Math.max(1.6, D) : this.stand > 3 && (this.g0.x - P.pos.x) * P.fwd.x + (this.g0.z - P.pos.z) * P.fwd.z > 0 ? 1.9 : this.stand >= 0 && P.pitch < .5 && this.leaves.some((l, i) => Math.abs(i - this.stand) === 1 && (l.x - P.pos.x) * P.fwd.x + (l.z - P.pos.z) * P.fwd.z > .6 * Math.hypot(l.x - P.pos.x, l.z - P.pos.z)) ? 2.3 : this.fz; return this.done;
+    this.fx(dt, t, P, game); this.look(dt, t, P, C); { const w = m.pose(dt, t); if (w && this.state !== 'grab') { snd.tread(pan, (.6 + .6 * w) * clamp(1.15 - D / 26, .05, 1) * (C ? .65 : 1)); if (!this.hi) game.punch = Math.max(game.punch, w * (C ? .12 : .34) * clamp(1 - D / 11, 0, 1) ** 1.5); } } // 近いほど、一歩ごとに地面がゆれる
+    this.focus = this.state === 'grab' ? 1.5 : D < 12 && (m.pos.x - P.pos.x) * P.fwd.x + (m.pos.z - P.pos.z) * P.fwd.z > 0 && !this.hi ? Math.max(1.6, D) : this.stand > 3 && (this.g0.x - P.pos.x) * P.fwd.x + (this.g0.z - P.pos.z) * P.fwd.z > 0 ? 1.9 : this.stand >= 0 && P.pitch < .5 && this.leaves.some((l, i) => Math.abs(i - this.stand) === 1 && (l.x - P.pos.x) * P.fwd.x + (l.z - P.pos.z) * P.fwd.z > .6 * Math.hypot(l.x - P.pos.x, l.z - P.pos.z)) ? 2.3 : this.fz; return this.done;
   }
   grab(P, game) { this.state = 'grab'; this.st = 0; this.hop = null; this.stand = -1; game.hold(); if (!game.calm) { game.punch = 1.1; navigator.vibrate?.([60, 30, 200]); } this.side = Math.atan2(this.man.pos.x - P.pos.x, this.man.pos.z - P.pos.z); }
   // つかまれた。太陽なら引き取ってもらえる。ただの人なら、自分の首を取られる
@@ -134,7 +118,7 @@ export class Sun {
     const m = this.man, C = game.calm, s = this.st, T = GRAB, inn = C ? ease(s / .9) : 1 - (1 - Math.min(1, s / .14)) ** 3, far = this.on && s > T ? 1.15 + 1.5 * ease((s - T) / .9) : 1.15; const x = P.pos.x + Math.sin(this.side) * far, z = P.pos.z + Math.cos(this.side) * far, k = 1 - Math.exp(-9 * dt); m.pos.x += (x - m.pos.x) * k; m.pos.z += (z - m.pos.z) * k; m.yaw += ang(this.side + Math.PI - m.yaw) * k;
     const a = ang(Math.atan2(-Math.sin(this.side), -Math.cos(this.side)) - P.yaw); P.yaw += clamp(a * (1 - Math.exp(-(C ? 5 : 11) * dt)), -6 * dt, 6 * dt); P.pitch += ((s > T ? .5 : .62) - P.pitch) * (1 - Math.exp(-6 * dt)); this.want = this.given ? 0 : .9;
     const out = this.on ? ease((s - T) / .5) : 0; this.hands.forEach((h, i) => { h.visible = out < 1; const q = i ? 1 : -1, f = Math.tan(this.cam.fov * Math.PI / 360) * .4, w = Math.min(.3, f * this.cam.aspect), tw = s > T - .45 ? .012 * Math.sin(s * 60) * (C ? .3 : 1) : 0; h.position.set(q * (w * .98 + .35 * (1 - inn) + out * .3) + tw, -.1 - .3 * (1 - inn) - out * .35 + tw, -.4); h.rotation.set(-.3, q * -1.1, q * (.75 - .2 * (1 - inn))); });
-    m.near = out < 1; const put = out > 0 && s < T + 1.7; m.up = damp(m.up, put ? 1.28 : this.given ? 0 : .7, 9, dt); m.wide = damp(m.wide || 0, put ? 1 : 0, 9, dt);
+    m.near = out < 1; const put = out > 0 && s < T + 1.7; m.up = damp(m.up, put ? .95 : this.given ? 0 : .7, 9, dt); m.wide = damp(m.wide || 0, put ? 1 : 0, 9, dt);
     if (!this.on) { if (s >= T && !this.done) { this.done = 'lost'; } return; }
     if (s >= T && !this.given) { this.given = true; m.bloom.visible = true; this.l.forEach((f) => { f.wait = 1.1 + (C ? f.w * .8 : f.w * .25); }); this.rang = false; }
     if (this.given) { const u = ease((s - T - .2) / 1); m.bloom.position.set(.02 * u, 2.4 + .62 * u, .1 + .5 * (1 - u)); this.aim.set(m.pos.x, m.g.position.y + 3.5, m.pos.z); if (s > T + 1.1 && !this.rang) { this.rang = true; } this.mm.u.value = clamp((s - T - 1) / 2.6, 0, 1); if (s > T + 4) this.done = 'clear'; }

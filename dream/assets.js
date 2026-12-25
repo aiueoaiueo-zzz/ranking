@@ -3,11 +3,12 @@ export const A = {};
 const url = (n) => new URL('./assets/' + n, import.meta.url).href;
 export async function loadAll(progress) {
   const names = ['plaster.jpg', 'plaster_n.jpg', 'fern.webp', 'dirt.jpg', 'dirt_n.jpg', 'grass.jpg', 'oak.jpg', 'oak_n.jpg', 'pine.jpg', 'leaf_pine.webp', 'leaf_ash.webp', 'far.webp', 'cloth.jpg', 'cloth_n.jpg'];
-  let done = 0; const tick = (v) => { progress(++done / (names.length + 4)); return v; }, L = new THREE.TextureLoader(), get = (n, t) => fetch(url(n)).then((r) => { if (!r.ok) throw new Error(n); return r[t](); }).then(tick);
-  const [hm, ej, cj, sj] = await Promise.all([get('head.json', 'json'), get('env.json', 'json'), get('crowd.json', 'json'), get('snow.json', 'json'),
+  let done = 0; const tick = (v) => { progress(++done / (names.length + 5)); return v; }, L = new THREE.TextureLoader(), get = (n, t) => fetch(url(n)).then((r) => { if (!r.ok) throw new Error(n); return r[t](); }).then(tick);
+  const [hm, ej, cj, sj, bj] = await Promise.all([get('head.json', 'json'), get('env.json', 'json'), get('crowd.json', 'json'), get('snow.json', 'json'), get('body.json', 'json'),
     ...names.map(async (n) => { const t = await L.loadAsync(url(n)); if (!n.includes('_n')) t.colorSpace = /^(plaster|cloth)/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; A[n.split('.')[0]] = t; tick(); })]);
   const buf = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer, hb = buf(hm.data), eb = buf(ej.data), em = ej.acc;
   const T = { float32: Float32Array, int8: Int8Array, int16: Int16Array, uint8: Uint8Array, uint16: Uint16Array, uint32: Uint32Array };
+  { const b = buf(bj.data); A.body = { bones: bj.bones, parent: bj.parent, pos: bj.pos, skin: {}, cloth: {}, hand: {} }; for (const k in bj.acc) { const [o, n, t] = bj.acc[k], d = new T[t](b, o, n); A.body[k.slice(0, -1)][k.at(-1)] = k.endsWith('P') ? Float32Array.from(d, (v) => v * bj.q) : d; } }
   A.env = {}; for (const k in em) { const g = new THREE.BufferGeometry(); for (const a in em[k]) { const [o, n, t] = em[k][a], d = new T[t](eb, o, n); if (a === 'index') g.setIndex(new THREE.BufferAttribute(d, 1)); else g.setAttribute(a, new THREE.BufferAttribute(d, a === 'uv' ? 2 : 3, a === 'normal')); } A.env[k] = g; }
   const h = (k) => { const [o, n, t] = hm.acc[k]; return new T[t](hb, o, n); }, f = (k) => Float32Array.from(h(k), (v) => v * hm.q);
   const normals = (p, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); return g; };
@@ -75,13 +76,13 @@ export function eyeMat() {
 }
 
 // 三方向から貼る汎用材質（布・麻袋・木・金属）。頂点カラーで塗り分ける
-export function tri(map, nmap, k, { rough = .9, metal = 0, side = THREE.FrontSide, bump = .7, vc = true, dirt = .5, vs = '', head = '' } = {}) {
+export function tri(map, nmap, k, { rough = .9, metal = 0, side = THREE.FrontSide, bump = .7, vc = true, dirt = .5, vs = '', head = '', soft = 0 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, side, vertexColors: vc });
   m.onBeforeCompile = (s) => { s.uniforms.pT = { value: map }; s.uniforms.pN = { value: nmap }; if (m.userData.u) Object.assign(s.uniforms, m.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vR,vRN;${head}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nvR=position;vRN=normal;${vs}`).replace('#include <begin_vertex>', vs ? 'vec3 transformed=vsP;' : '#include <begin_vertex>');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform mat3 normalMatrix;uniform sampler2D pT,pN;varying vec3 vR,vRN;vec3 tw;')
       .replace('#include <map_fragment>', `tw=pow(abs(normalize(vRN)),vec3(5.));tw/=tw.x+tw.y+tw.z;vec3 q0=texture2D(pT,vR.zy*${k.toFixed(3)}).rgb*tw.x+texture2D(pT,vR.xz*${k.toFixed(3)}).rgb*tw.y+texture2D(pT,vR.xy*${k.toFixed(3)}).rgb*tw.z;
-        vec3 q1=texture2D(pT,vR.xy*${(k * .13).toFixed(3)}+vR.z*.05).rgb;diffuseColor.rgb*=q0.r*1.5;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.09,.07),smoothstep(.45,.95,q1.g+q0.g*.35)*${dirt.toFixed(2)});`)
+        vec3 q1=texture2D(pT,vR.xy*${(k * .13).toFixed(3)}+vR.z*.05).rgb;diffuseColor.rgb*=mix(q0.r,.6,${soft.toFixed(2)})*1.5;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.09,.07),smoothstep(.45,.95,q1.g+q0.g*.35)*${dirt.toFixed(2)});`)
       .replace('#include <normal_fragment_maps>', `vec2 a=(texture2D(pN,vR.zy*${k.toFixed(3)}).xy*2.-1.)*tw.x,b=(texture2D(pN,vR.xz*${k.toFixed(3)}).xy*2.-1.)*tw.y,d=(texture2D(pN,vR.xy*${k.toFixed(3)}).xy*2.-1.)*tw.z;normal=normalize(normal+normalMatrix*vec3(b.x+d.x,a.y+d.y,a.x+b.y)*${bump.toFixed(2)});`); };
   return m;
 }

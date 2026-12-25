@@ -15,8 +15,9 @@ class Full { // 表情つきの高精細な頭（近くの数体だけが使う�
     this.eyes = A.eyes.map(([x, y, z, r]) => { const e = new THREE.Mesh(gEye, mEye); e.position.set(x, y, z - .004); e.scale.setScalar(r * .985); this.g.add(e); return e; }); scene.add(this.g); this.g.visible = false;
   }
 }
-export function setup(scene, n) { pool.length = 0; mSkin = skin(); { const p = A.head.attributes.position, f = A.head.attributes.info, j = A.head.morphAttributes.position[1], b = new THREE.Box3(), v = V(); for (let i = 0; i < p.count; i++) if (f.getY(i) > .5) b.expandByPoint(v.set(p.getX(i) + j.getX(i) * JAW, p.getY(i) + j.getY(i) * JAW, p.getZ(i) + j.getZ(i) * JAW)); b.getCenter(MOUTH); MOUTH.z = b.max.z - .04; } mEye = eyeMat(); gEye = new THREE.SphereGeometry(1, 48, 32); for (let i = 0; i < n; i++) pool.push(new Full(scene)); }
-export function assign(list) { const key = (h) => h.state === 'still' ? h.dist : -1, s = list.filter((h) => !h.away).sort((a, b) => key(a) - key(b)), keep = s.slice(0, pool.length); for (const h of list) if (h.full && !keep.includes(h)) { h.full.g.visible = false; h.full.owner = null; h.full = null; } for (const h of keep) if (!h.full && h.dist < 26) { const f = pool.find((p) => !p.owner); if (f) { f.owner = h; h.full = f; f.g.visible = true; } } }
+export function setup(scene, n) { pool.length = 0; mSkin = skin(); { const p = A.head.attributes.position, f = A.head.attributes.info, j = A.head.morphAttributes.position[1], b = new THREE.Box3(), v = V(); for (let i = 0; i < p.count; i++) if (f.getY(i) > .5) b.expandByPoint(v.set(p.getX(i) + j.getX(i) * JAW, p.getY(i) + j.getY(i) * JAW, p.getZ(i) + j.getZ(i) * JAW)); b.getCenter(MOUTH); MOUTH.z = b.max.z - .04; } mEye = eyeMat(); gEye = new THREE.SphereGeometry(1, 48, 32); calmN = n; for (let i = 0; i < n + 2; i++) pool.push(new Full(scene)); }
+let calmN = 3;
+export function assign(list) { const key = (h) => h.mob ? h.mob - 99 : h.state === 'still' ? h.dist : -1, s = list.filter((h) => !h.away).sort((a, b) => key(a) - key(b)), keep = s.slice(0, s[0]?.mob ? pool.length : calmN); for (const h of list) if (h.full && !keep.includes(h)) { h.full.g.visible = false; h.full.owner = null; h.full = null; } for (const h of keep) if (!h.full && (h.dist < 26 || h.mob)) { const f = pool.find((p) => !p.owner); if (f) { f.owner = h; h.full = f; f.g.visible = true; } } }
 
 export class Sleeper {
   constructor(scene, i, x, z, yaw, tall) {
@@ -28,9 +29,12 @@ export class Sleeper {
     this.neck = new THREE.Mesh(g, mSkin); this.neck.frustumCulled = false; scene.add(this.neck);
     this.pos = this.home.clone(); this.q = new THREE.Quaternion(); this.w = { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }; this.eye = V(0, 0, 1); this.off = 0; this.reset();
   }
-  reset() { this.state = 'still'; this.t = 0; this.pos.copy(this.home); this.q.setFromEuler(new THREE.Euler(-.1, this.yaw0, Math.PI + (this.i * 1.7 % 1 - .5) * .3, 'YXZ')); this.q0 = this.q.clone(); Object.assign(this.w, { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }); this.dirty = 2; this.isOpen = false; this.next = 3 + Math.random() * 22; this.roll = Math.random() * 10; this.stir = 0; this.poke = 0; this.heat = 0; this.grow = 1; }
+  reset() { this.state = 'still'; this.t = 0; this.pos.copy(this.home); this.q.setFromEuler(new THREE.Euler(-.1, this.yaw0, Math.PI + (this.i * 1.7 % 1 - .5) * .3, 'YXZ')); this.q0 = this.q.clone(); Object.assign(this.w, { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }); this.dirty = 2; this.isOpen = false; this.next = 3 + Math.random() * 22; this.roll = Math.random() * 10; this.stir = 0; this.poke = 0; this.heat = 0; this.grow = 1; this.mob = 0; }
   set(s) { this.state = s; this.t = 0; this.s0 = this.pos.clone(); this.qs = this.q.clone(); }
   provoke() { if (this.state === 'still') { this.set('glare'); return true; } }
+  // 木を燃やされた。全員がいっせいに見て、いっせいに来る。rank 0 が食べる役
+  rage(rank) { this.mob = rank + 1; this.set('glare'); }
+  slot(P, game) { const i = this.mob - 1, n = Math.min(1, Math.max(.5, game.aspect * .95)), S = [[0, .5, 4.7], [-2.9, .4, 5.2], [2.9, .6, 5.2], [-1.75, 3.3, 5.8], [1.75, 3.5, 5.8], [-4.8, 2.3, 6.6], [4.8, 2.1, 6.6]], [x, h, d] = S[i] || [((i * 2.399) % 1 * 2 - 1) * 9, .6 + (i * 1.618 % 1) * 6, 8.5 + i % 4]; const g = this.front(P, d, h + (n < .8 ? Math.abs(x) * .45 : 0)), l = Math.hypot(P.fwd.x, P.fwd.z) || 1; g.x += -P.fwd.z / l * x * n; g.z += P.fwd.x / l * x * n; return g; }
   front(P, d, h) { const l = Math.hypot(P.fwd.x, P.fwd.z) || 1; return V(P.pos.x + P.fwd.x / l * d, P.pos.y + h, P.pos.z + P.fwd.z / l * d); }
   facing(P, roll = 0) { const f = P.pos.clone().sub(this.pos); return new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan2(-f.y, Math.hypot(f.x, f.z)), Math.atan2(f.x, f.z), Math.PI + roll, 'YXZ')); }
   update(dt, t, P, game) {
@@ -42,8 +46,11 @@ export class Sleeper {
       if (!game.taken && !this.guard) { if ((this.roll += dt) > 10) { this.roll -= 10; if (near && Math.random() < .01) game.provoke(this); } // 運
         this.heat = near && game.lit && this.pos.distanceTo(P.pos) < 5 ? this.heat + dt : 0; if (this.heat > 1.6) game.provoke(this); } // 火を近づけつづける
     } else if (S === 'glare') { // 目を見開く
-      look = true; w.blink = 0; w.wide = Math.min(C ? .8 : 1.7, this.t * 6); wk = C ? 2.5 : 14; bk = C ? 2.5 : 20; if (this.guard) this.pos.y = damp(this.pos.y, this.home.y, 3.2, dt); this.q.slerp(this.facing(P), 1 - Math.exp(-(C ? 1 : 2.4) * dt));
-      if (this.t > (C ? 1.4 : .95)) { if (this.dist < RANGE + 1 || this.guard) { this.set('reach'); game.grab(this); } else { this.set('short'); } }
+      look = true; w.blink = 0; w.wide = Math.min(C ? .8 : 1.7, this.t * 6); wk = C ? 2.5 : 14; bk = C ? 2.5 : 20; if (this.mob) { this.q.slerp(this.facing(P), 1 - Math.exp(-(C ? 2 : 7) * dt)); if (this.t > (C ? 2.4 : 1.7)) { this.set('rush'); if (this.mob === 1) game.grab(this, true); } } else if (this.guard) this.pos.y = damp(this.pos.y, this.home.y, 3.2, dt); this.q.slerp(this.facing(P), 1 - Math.exp(-(C ? 1 : 2.4) * dt));
+      if (!this.mob && this.t > (C ? 1.4 : .95)) { if (this.dist < RANGE + 1 || this.guard) { this.set('reach'); game.grab(this); } else { this.set('short'); } }
+    } else if (S === 'rush') { // 全員の枝が、いちどにのびて、目の前を埋める
+      look = true; const u = Math.min(1, this.t / (C ? 1.5 : .42)), e = C ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3, g = this.slot(P, game), k = this.s0.clone().lerp(g, .5); k.y = Math.max(this.s0.y, g.y) + 1; g.y += Math.sin(t * 2.3 + this.i * 2) * .12; g.addScaledVector(P.pos.clone().sub(g).normalize(), Math.max(0, this.t - (C ? 1.5 : .42)) * .5); this.pos.set(0, 0, 0).addScaledVector(this.s0, (1 - e) ** 2).addScaledVector(k, 2 * e * (1 - e)).addScaledVector(g, e * e); this.q.slerp(this.facing(P, Math.sin(this.i * 5) * .25), 1 - Math.exp(-(C ? 4 : 12) * dt));
+      w.blink = 0; w.wide = C ? .5 : 1.7; w.jaw = u * (this.i % 3 ? JAW : JAW * .7) * (C ? .6 : 1); wk = C ? 4 : 16; bk = 20; if (this.mob === 1 && this.t > (C ? 2.6 : 1.15)) this.set('reach');
     } else if (S === 'reach' || S === 'hold' || S === 'gulp') { // 枝がのびて、目の前へ
       look = true; const T = { reach: C ? .9 : .3, hold: C ? .25 : .3, gulp: C ? .5 : .32 }[S], u = Math.min(1, this.t / T), e = C ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3;
       const straight = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, Math.atan2(-P.fwd.x, -P.fwd.z), Math.PI + Math.sin(t * 1.3) * .04, 'YXZ')); this.q.slerp(straight, 1 - Math.exp(-(C ? 7 : 16) * dt)); // 口を真正面に向ける
@@ -58,7 +65,7 @@ export class Sleeper {
     for (const k in w) this.w[k] = damp(this.w[k], w[k], k === 'blink' ? bk : wk, dt);
     const g = this.full?.g; this.low.visible = !g && !this.away; this.neck.visible = !this.away; if (this.away) return; const o = g || this.low; o.position.copy(this.pos); o.quaternion.copy(this.q);
     if (g) { g.visible = true; g.scale.setScalar(SIZE * this.grow); const m = this.full.m.morphTargetInfluences; m[0] = this.w.blink; m[1] = this.w.jaw; m[2] = this.w.smile; m[3] = this.w.wide; m[4] = this.w.rage; const e = look ? P.pos.clone().sub(this.pos).normalize().applyQuaternion(this.q.clone().invert()) : V(0, -.25, 1); e.z = Math.max(e.z, .35); e.x = Math.max(-.62, Math.min(.62, e.x)); e.y = Math.max(-.4, Math.min(.35, e.y)); this.eye.lerp(e.normalize(), 1 - Math.exp(-7 * dt)); for (const s of this.full.eyes) s.quaternion.setFromUnitVectors(V(0, 0, 1), this.eye.clone().normalize()); }
-    if (this.dist < 32 || this.dirty > 0) { this.dirty--; this.buildNeck(); }
+    if (this.dist < 32 || this.mob || this.dirty > 0) { this.dirty--; this.buildNeck(); }
   }
   // 番人: 外へ出ようとする人の前へ、霧の上から下りてくる
   appear(P, x, z) { const y = height(x, z); this.away = false; this.base.set(x, y + 11, z); this.home.set(x, y + 3.4, z); this.yaw0 = Math.atan2(P.pos.x - x, P.pos.z - z); this.reset(); this.pos.y = y + 9; this.dist = 9; this.set('glare'); }
