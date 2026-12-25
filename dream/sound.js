@@ -11,6 +11,8 @@ export const snd = {
     nb = c.createBuffer(1, c.sampleRate * 3, c.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ir = c.createBuffer(2, c.sampleRate * 4, c.sampleRate); for (let k = 0; k < 2; k++) { const b = ir.getChannelData(k); for (let i = 0; i < b.length; i++) b[i] = (Math.random() * 2 - 1) * (1 - i / b.length) ** 3; } wet = c.createConvolver(); wet.buffer = ir; const wg = c.createGain(); wg.gain.value = .45; wet.connect(wg).connect(fx);
     this.tune = LOOP.map(() => null);
     const bird = () => { if (c.state === 'running' && this.at === 0 && Math.random() < .5) { const t = n() + .1, g = pan(Math.random() * 2 - 1, .045), f = 1700 + Math.random() * 900; for (let i = 0; i < 2 + Math.random() * 3; i++) osc(t + i * .23, .16, .1, f, f * (.8 + Math.random() * .3), 'sine', g); } setTimeout(bird, 5000 + Math.random() * 9000); }; if (!off) bird(); return this.place(this.at); },
+  // 曲だけが、ふっと消える / もどる
+  hush(on) { const q = this.tune?.[this.at]; if (q?.g) { q.g.gain.cancelScheduledValues(n()); q.g.gain.setTargetAtTime(on ? 0 : BGM, n(), on ? .12 : .02); } },
   // ステージのBGMに切り替える。曲は前後が重なるように書き出してあるので、継ぎ目なくくり返す（tools/build_bgm.py）
   at: 0, place(k) {
     this.at = k; if (!c) return; const t = n(); this.tune.forEach((q, i) => { if (q?.g && i !== k) q.g.gain.setTargetAtTime(0, t, .8); });

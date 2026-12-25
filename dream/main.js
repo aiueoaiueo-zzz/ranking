@@ -23,7 +23,13 @@ const game = {
   // 顔が飛び出してくるときは、かならずそちらを向く。q は顔の位置、k は速さ
   face(q, k) { gaze = { q, k }; },
   provoke(h) { if (mode !== 'play' || this.taken || blaze?.on || frozen || !h.provoke()) return false; this.taken = h; return true; },
-  grab() { if (this.calm) { return; } frozen = true; P.speed = 0; free(); { this.punch = 1.2; navigator.vibrate?.([60, 30, 200]); } },
+  fuse: 0, // 木を燃やしたあと、全員が引っこんでから来るまでの間
+  // びっくりあり: 画面が跳ねる
+  jolt(k = 1) { this.punch = Math.max(this.punch, 2 * k); navigator.vibrate?.([90, 20, 260]); if (!still) cam.fov -= 13 * k; },
+  grab(h, mob) {
+    if (this.calm) return; frozen = true; P.speed = 0; free(); this.jolt(); P.pitch = .16; // 顔が来る瞬間だけ、向きを決める。目の前に木があれば、開いたほうへ
+    if (mob) P.yaw = Math.atan2(P.pos.x - h.home.x, P.pos.z - h.home.z); else for (let i = 0; i < 25; i++) { const y = P.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .26; if (!land.treeAt(P.pos, V(-Math.sin(y), 0, -Math.cos(y)), 2.6)) { P.yaw = y; break; } } P.fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
+  },
   // 畑と雪原から呼ばれるもの
   noise(x, z) { field?.noise(x, z, P); }, struck(o) { return field?.struck(o, P, game); }, hold() { frozen = true; P.speed = 0; free(); }, go() { frozen = false; },
   // 食われる。風で火は消える。1.5秒以内に火をつければ助かる
@@ -48,7 +54,7 @@ function woods(dt) {
   if (!blaze.on) { warm = things.lit && !game.taken && land.treeAt(P.pos, P.fwd, .85) ? warm + dt : 0; if (warm > 1.2) burn(land.treeAt(P.pos, P.fwd, .85)); return; }
   blaze.update(dt, T, P, game); if (!game.taken && blaze.t > (game.calm ? 1.6 : 1.1)) { // 幹にさえぎられず、顔の群れと向き合える場所をさがす
     const l = heads.filter((h) => !h.away).sort((a, b) => a.dist - b.dist); let m = 1e9, top = l[0]; back = P.pos.clone(); for (let i = 0; i < 73; i++) { const r = i ? 1.4 + (i % 4) * 1.4 : 0, a = i * .37, p = V(P.pos.x + Math.sin(a) * r, 0, P.pos.z + Math.cos(a) * r), g = p.clone(); collide(g, .5); if (i && (g.distanceTo(p) > .01 || !clearWay(P.pos, p) || Math.hypot(p.x - blaze.tree.x, p.z - blaze.tree.z) < 2.2)) continue; for (const h of l.slice(0, 9)) { const d = Math.hypot(h.pos.x - p.x, h.pos.z - p.z), e = land.clutter(p, Math.atan2(h.pos.x - p.x, h.pos.z - p.z)) + Math.max(0, d - 10) * .5 + Math.max(0, 5 - d) * 2 + r * .5; if (e < m) { m = e; top = h; back.copy(p); } } }
-    l.splice(l.indexOf(top), 1); l.unshift(top); l.forEach((h, i) => h.rage(i)); game.taken = top; frozen = true; P.speed = 0; }
+    l.splice(l.indexOf(top), 1); l.unshift(top); l.forEach((h, i) => h.rage(i)); game.fuse = .35 + Math.random() * .9; game.taken = top; frozen = true; P.speed = 0; }
   else if (game.taken?.state === 'glare' && back) { const k = 1 - Math.exp(-(game.calm ? 1.6 : 2.6) * dt); P.pos.x += (back.x - P.pos.x) * k; P.pos.z += (back.z - P.pos.z) * k; }
 }
 function turn(dt) {
@@ -59,14 +65,14 @@ function play(dt) {
   const run = keys.ShiftLeft || keys.ShiftRight || joy.run, slow = field ? field.slow : game.taken?.state === 'reach' ? .45 : 1, sp = (run ? 5.2 : 2.4) * slow, s = Math.sin(P.yaw), c = Math.cos(P.yaw), a = 1 - Math.exp(-(frozen ? 14 : 7) * dt); vx += ((mx * c + mz * s) * sp - vx) * a; vz += ((-mx * s + mz * c) * sp - vz) * a;
   const x0 = P.pos.x, z0 = P.pos.z; P.pos.x += vx * dt; P.pos.z += vz * dt; collide(P.pos, .3); const d = Math.min(1, Math.hypot(P.pos.x - x0, P.pos.z - z0)); P.speed += (Math.min(6, d / dt) - P.speed) * (1 - Math.exp(-12 * dt)); P.bob += d; sd += d; if (sd > (run ? 1.5 : .85)) { sd = 0; const ice = field?.imprint?.(P, run); if (ice) snd.skid(run); else snd.step(ice === undefined && pathDist(P.pos.x, P.pos.z) < 1.1, run, ice === false); }
   if (field) field.walk(dt, P, mx * c + mz * s, -mx * s + mz * c, run, game); else { const gy = height(P.pos.x, P.pos.z) + 1.6; P.pos.y += (gy - P.pos.y) * (1 - Math.exp(-10 * dt)); } P.fwd.set(-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch)); { const h = game.taken, S = h?.state;
-    if (['glare', 'rush', 'reach', 'hold', 'short'].includes(S)) game.face(h.pos, game.calm ? 3.5 : S === 'glare' ? 8 : 14); else if (frozen && !field) P.pitch += (.04 - P.pitch) * (1 - Math.exp(-8 * dt)); }
+    if ((game.calm ? ['glare', 'rush', 'reach', 'hold', 'short'] : ['rush', 'pop', 'short']).includes(S) && !(S === 'pop' && h.t < .07)) game.face(S === 'pop' ? h.pos.clone().lerp(h.mouthAt(), .6) : h.pos, game.calm ? 3.5 : 16); else if (frozen && !field) P.pitch += (.04 - P.pitch) * (1 - Math.exp(-8 * dt)); }
   turn(dt); if (blaze) woods(dt);
   // ステージの外へ出ようとすると、霧の中から番人が下りてくる
   const ox = P.pos.x - FX, oz = P.pos.z - FZ, R = Math.hypot(ox, oz); if (R > STAGE.r && field) field.edge(P, ox / R, oz / R); else if (R > STAGE.r && guard.away && !game.taken) { guard.appear(P, P.pos.x + ox / R * 8, P.pos.z + oz / R * 8); game.taken = guard; } if (R > STAGE.r + 9) { P.pos.x = FX + ox / R * (STAGE.r + 9); P.pos.z = FZ + oz / R * (STAGE.r + 9); }
-  let want = 0, f = 9; if (field) { const e = field.update(dt, T, P, game); want = field.want; f = field.focus; post.u.sun.value = field.glare * .95; if (e) { mode = { bloom: 'white', lost: 'eaten', clear: 'clear' }[e]; out = 0; free(); if (e === 'lost') { navigator.vibrate?.(240); } return; } } assign(heads); for (const h of heads) { h.update(dt, T, P, game); if (mode !== 'play') return; if (game.calm && ['hold', 'gulp'].includes(h.state)) frozen = true; if (h.away) continue; want = Math.max(want, h.state === 'still' ? (h.w.blink < .5 && h.dist < 14 ? .22 : 0) : h.state === 'back' ? .3 : 1); } if (game.taken && ['back', 'still'].includes(game.taken.state)) game.taken = null;
+  let want = 0, f = 9; if (field) { const e = field.update(dt, T, P, game); want = field.want; f = field.beast?.lunge ? 3.4 : field.focus; post.u.sun.value = field.glare * .95; if (e) { mode = { bloom: 'white', lost: 'eaten', clear: 'clear' }[e]; out = 0; free(); if (e === 'lost') { navigator.vibrate?.(240); } return; } } assign(heads); for (const h of heads) { h.update(dt, T, P, game); if (mode !== 'play') return; if (game.calm && ['hold', 'gulp'].includes(h.state)) frozen = true; if (h.away) continue; want = Math.max(want, h.state === 'still' ? (h.w.blink < .5 && h.dist < 14 ? .22 : 0) : h.state === 'back' ? .3 : h.state === 'lurk' ? 0 : 1); } { const q = !game.calm && heads.some((h) => h.state === 'lurk' && !h.guard); if (q !== !!game.quiet) snd.hush(game.quiet = q); } if (blaze && !game.calm) blaze.flash(['rush', 'pop', 'gulp'].includes(game.taken?.state), P); if (game.taken && ['back', 'still'].includes(game.taken.state)) game.taken = null;
   things.update(dt, T, P, game, P.bob); if (mode !== 'play') return;
   dread += (want - dread) * (1 - Math.exp(-(want > .5 ? 3 : 1.4) * dt));
-  for (const h of heads) { if (h.away || h.dist > 25 && h.state === 'still') continue; const q = h.pos.clone().sub(cam.position), m = q.length(); if (q.normalize().dot(P.fwd) > .93 && m - 1 < f + 6) f = Math.max(1.1, m - 1.1); } for (const o of things.l) if (o.st === 'lie') { const q = o.p.clone().sub(cam.position), m = q.length(); if (m < 4 && q.normalize().dot(P.fwd) > .95) f = Math.min(f, Math.max(1.1, m)); } post.u.focus.value += (f - post.u.focus.value) * (1 - Math.exp(-(frozen ? 12 : 3) * dt));
+  for (const h of heads) { if (h.away || h.dist > 25 && h.state === 'still') continue; const q = h.pos.clone().sub(cam.position), m = q.length(); if (q.normalize().dot(P.fwd) > .93 && m - 1 < f + 6) f = Math.max(1.1, m - 1.1); } for (const o of things.l) if (o.st === 'lie') { const q = o.p.clone().sub(cam.position), m = q.length(); if (m < 4 && q.normalize().dot(P.fwd) > .95) f = Math.min(f, Math.max(1.1, m)); } if (['pop', 'gulp'].includes(game.taken?.state) && !game.calm) f = Math.max(1.1, game.taken.mouthAt().distanceTo(cam.position) - .15); post.u.focus.value += (f - post.u.focus.value) * (1 - Math.exp(-(!game.calm && game.punch > .6 ? 45 : frozen ? 12 : 3) * dt));
   camera(dt);
 }
 function camera(dt) {

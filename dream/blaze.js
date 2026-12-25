@@ -8,6 +8,8 @@ export class Blaze {
   get on() { return !!this.tree; }
   start(tree, P) { this.tree = tree; this.t = this.acc = this.snd = 0; this.a = Math.atan2(P.pos.x - tree.x, P.pos.z - tree.z); this.c0 = tree.o?.c.clone(); }
   reset() { if (this.c0) this.tree.o.c.copy(this.c0); this.tree = this.c0 = null; this.light.intensity = 0; this.fire.clear(); }
+  // びっくりあり: 飛び出した顔を、下から照らす
+  flash(on, P) { if (on) { this.light.color.set(0xfff0dc); this.light.position.set(P.pos.x + P.fwd.x * .1, P.pos.y - 1.2, P.pos.z + P.fwd.z * .1); this.light.intensity = 3.2; } else if (!this.on) this.light.intensity = 0; else this.light.color.set(0xff8438); }
   update(dt, t, P, game) {
     const o = this.tree; if (!o) return; this.t += dt; const C = game.calm, h = Math.min(8, .5 + this.t * (C ? 1.6 : 2.6)), wrap = Math.min(3.14, .5 + this.t * 1.5); this.acc = Math.min(8, this.acc + dt * Math.min(270, 90 + this.t * 160));
     while (this.acc > 1) { this.acc--; const u = Math.random() ** 1.3, a = this.a + (Math.random() * 2 - 1) * wrap, r = o.r * (1.05 - .3 * u) + .05, s = Math.sin(a), c = Math.cos(a); this.fire.add(V(o.x + s * r, o.y + .35 + u * h, o.z + c * r), V(s * .45 + (Math.random() - .5) * .4, 1.1 + Math.random() * 1.7, c * .45 + (Math.random() - .5) * .4), .4 + Math.random() * .6 + u * .3, .65 + Math.random() * .6); }

@@ -116,7 +116,7 @@ export class Snow {
     }
     this.was = see; m.pose(t, C);
     // 池から顔が起き上がるあいだは、足が止まり、目がそちらへ向く。にやりとするときも、見のがさない
-    { const B = this.beast, up = B.state === 'rise' && B.t < 2.7 && this.state !== 'grab'; if (up) { game.hold(); game.face(B.h[0].o.position, game.calm ? 3 : 7); } else if (this.gaze && this.state !== 'grab') game.go(); this.gaze = up; if (B.state === 'grin' && B.seen < .6 && B.t > .2) game.face(B.h[0].o.position, 3); }
+    { const B = this.beast, up = B.state === 'rise' && B.t < 2.7 && this.state !== 'grab'; if (up) { if (!this.gaze && !game.calm) game.jolt(.8); game.hold(); game.face(B.h[0].o.position, game.calm ? 3 : 26); } else if (this.gaze && this.state !== 'grab') game.go(); this.gaze = up; if (B.state === 'grin' && B.seen < .6 && B.t > .2) game.face(B.h[0].o.position, 3); }
     if (this.state === 'grab') return this.hold(dt, t, P, game); if (this.state === 'burn') this.burn(dt, t, C); if (this.state === 'scorch') { this.beast.update(dt, t, P, null, game); this.look(dt, t, P, C); return this.scorch(dt, P, game); }
     { const e = this.fight(dt, t, P, game); if (e) return e; }
     this.want = this.state === 'trail' ? Math.max(this.mad > 0 ? .7 : 0, Math.min(1, 1.15 - d / 13)) * (d < 18 ? 1 : .6) : 0; this.want = Math.max(0, this.want); this.focus = see && d < 14 ? Math.max(1.2, d - .3) : 9; { const B = this.beast, q = Math.hypot(B.pos.x - P.pos.x, B.pos.z - P.pos.z); if (['rise', 'chase', 'breath'].includes(B.state)) this.want = Math.max(this.want, Math.min(1, 1.25 - q / 24)); if (B.up && this.seen(B.pos.x, B.pos.z, P)) this.focus = Math.max(1.4, q - .6); } for (const o of this.l) { const q = Math.hypot(o.x - P.pos.x, o.z - P.pos.z); if (q < Math.min(7, this.focus) && this.seen(o.x, o.z, P, -.35)) this.focus = Math.max(1.1, q - .2); } if (P.pitch < -.22) this.focus = Math.min(this.focus, 1.6 / Math.sin(-P.pitch)); this.look(dt, t, P, C); return null;
@@ -144,11 +144,11 @@ export class Snow {
     this.pondWatch(dt, P, game); const B = this.beast, e = B.update(dt, t, P, ['post', 'trail', 'burn'].includes(this.state) ? this.man.pos : null, game);
     if (e === 'santa' && this.state !== 'burn') { this.ignite(P, game); B.state = 'watch'; B.t = 0; } else if (e === 'me' && this.state !== 'burn') { this.state = 'scorch'; this.st = 0; this.acc = 0; game.hold(); if (!game.calm) { game.punch = 1; navigator.vibrate?.([60, 30, 200]); } } else if (e === 'left') return 'clear'; return null;
   }
-  grab(P, game) { this.state = 'grab'; this.st = 0; this.want = 1; game.hold(); this.q = 0; const m = this.man; this.gy = Math.atan2(P.pos.x - m.pos.x, P.pos.z - m.pos.z); if (!game.calm) { game.punch = 1.1; navigator.vibrate?.([60, 30, 200]); } }
+  grab(P, game) { this.state = 'grab'; this.st = 0; this.want = 1; game.hold(); this.q = 0; const m = this.man; this.gy = Math.atan2(P.pos.x - m.pos.x, P.pos.z - m.pos.z); if (!game.calm) game.jolt(); }
   // つかまる: 顔が目の前で開き、袋をかぶせられる
   hold(dt, t, P, game) {
-    const m = this.man, C = game.calm, L = GRAB * (C ? 1.7 : 1), k = Math.min(1, this.st / (C ? 1 : .22)), want = Math.atan2(-(m.pos.x - P.pos.x), -(m.pos.z - P.pos.z)); P.yaw += wrap(want - P.yaw) * (1 - Math.exp(-(C ? 4 : 16) * dt)); P.pitch += (.04 - P.pitch) * (1 - Math.exp(-8 * dt)); m.yaw = this.gy;
-    const near = Math.min(1, this.st / (L * .55)) ** 2, D = 1.85 - near * .42, x = P.pos.x - Math.sin(this.gy) * D, z = P.pos.z - Math.cos(this.gy) * D; m.pos.x += (x - m.pos.x) * k; m.pos.z += (z - m.pos.z) * k; m.pos.y = floor(P.pos.x, P.pos.z) - (.86 - near * .22) * k; m.tilt = .07 * Math.sin(t * 3); m.jaw = Math.max(m.jaw, Math.min(1, this.st / (C ? 1.6 : .35))); m.pose(t, C); this.focus = D - .72; this.want = 1; this.look(dt, t, P, C);
+    const m = this.man, C = game.calm, L = GRAB * (C ? 1.7 : .62), k = Math.min(1, this.st / (C ? 1 : .05)), want = Math.atan2(-(m.pos.x - P.pos.x), -(m.pos.z - P.pos.z)); P.yaw += wrap(want - P.yaw) * (1 - Math.exp(-(C ? 4 : 45) * dt)); P.pitch += (.04 - P.pitch) * (1 - Math.exp(-(C ? 8 : 40) * dt)); m.yaw = this.gy;
+    const near = Math.min(1, this.st / (L * .55)) ** 2, D = 1.85 - near * .42, x = P.pos.x - Math.sin(this.gy) * D, z = P.pos.z - Math.cos(this.gy) * D; m.pos.x += (x - m.pos.x) * k; m.pos.z += (z - m.pos.z) * k; m.pos.y = floor(P.pos.x, P.pos.z) - (.86 - near * .22) * k; m.tilt = .07 * Math.sin(t * 3); m.jaw = Math.max(m.jaw, Math.min(1, this.st / (C ? 1.6 : .1))); m.pose(t, C); this.focus = D - .72; this.want = 1; this.look(dt, t, P, C);
     const u = (this.st - L * .55) / (L * .4); if (u > 0) { this.sack.visible = true; this.sack.position.set(0, 1.35 - 1.35 * Math.min(1, u), 0); this.shut = Math.max(0, u - 1) * 6; } return this.st > L ? 'lost' : null;
   }
   // 雪だるまと、降る雪。見ていない間に、頭だけがこちらを向く。サンタが燃えたら、みなそれを見る
