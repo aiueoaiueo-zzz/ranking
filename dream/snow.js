@@ -71,7 +71,7 @@ export class Snow {
   flakes(n) { const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3); for (let i = 0; i < p.length; i++) p[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.fu = { t: { value: 0 }, h: { value: 300 } }; const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.fu, transparent: true, depthWrite: false, fog: false, vertexShader: 'uniform float t,h;varying float a;void main(){vec3 s=vec3(22.,12.,22.),q=position*s+vec3(sin(t*.5+position.y*40.)*.5+t*.35,-t*(.55+position.x*.4),cos(t*.4+position.x*30.)*.5);q-=s*floor((q-cameraPosition)/s+.5);vec4 v=viewMatrix*vec4(q,1.);a=smoothstep(11.,6.,length(v))*smoothstep(.5,1.6,-v.z);gl_Position=projectionMatrix*v;gl_PointSize=clamp(h*.02/-v.z,1.,9.);}', fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(.86,.80,.90),a*.6*smoothstep(.5,.15,d));}' })); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); }
   bag() { const g = new THREE.CylinderGeometry(.42, .5, 1.5, 40, 16, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + .07 * Math.sin(a * 9 + p.getY(i) * 3) + .03 * Math.sin(a * 23); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.computeVertexNormals(); const m = tri(A.cloth, A.cloth_n, 5, { bump: 1.3, dirt: .7, side: THREE.DoubleSide, vc: false }); m.color.set(0xa58455); m.emissive.set(0x2a2013); this.sack = new THREE.Mesh(g, m); this.sack.frustumCulled = false; this.cam.add(this.sack); this.tunnel(); }
   reset() {
-    const m = this.man; m.kick = 0; m.pos.copy(this.post); m.yaw = this.a0; m.tilt = .05; m.k = 1; m.jaw = 0; m.char(0); m.g.visible = true; m.sling(); this.fly = null; this.glow.color.set(0xff7a2a); this.sack.scale.setScalar(1); this.sack.material.color.set(0xa58455); this.sack.material.emissive.set(0x2a2013); this.beast.reset(); this.gaze = false; this.calls = 0; this.mid = 0; this.on = false; this.acc = 0; this.glow.intensity = 0; this.trail = []; this.i = -1; this.q = 0; this.wait = 0; this.runs = 0; this.still = 0; this.extra = true; this.idle = 0; this.mad = 0; this.state = 'post'; this.st = 0; this.side = 1; this.far = false; this.sting = 0; this.was = true; this.want = 0; this.shut = 0; this.broke = null; this.ice = false;
+    this.looks = this.off = 0; this.lim = 2; this.close = 99; const m = this.man; m.kick = 0; m.pos.copy(this.post); m.yaw = this.a0; m.tilt = .05; m.k = 1; m.jaw = 0; m.char(0); m.g.visible = true; m.sling(); this.fly = null; this.glow.color.set(0xff7a2a); this.sack.scale.setScalar(1); this.sack.material.color.set(0xa58455); this.sack.material.emissive.set(0x2a2013); this.beast.reset(); this.gaze = false; this.calls = 0; this.mid = 0; this.on = false; this.acc = 0; this.glow.intensity = 0; this.trail = []; this.i = -1; this.q = 0; this.wait = 0; this.runs = 0; this.still = 0; this.extra = true; this.idle = 0; this.mad = 0; this.state = 'post'; this.st = 0; this.side = 1; this.far = false; this.sting = 0; this.was = true; this.want = 0; this.shut = 0; this.broke = null; this.ice = false;
     this.steps.clear(); this.holes.clear(); this.sack.visible = this.tube.visible = false; m.pack.visible = true; m.kick = 0; m.h.rotation.y = 0; this.ice0.reset(); this.man.fall = 0; this.bit = []; this.bits.count = 0; for (const o of this.l) { o.shell.visible = true; o.face.visible = false; o.u.value = 0; o.open = o.hy = 0; o.h.rotation.y = 0; }
   }
   get gap() { return this.trail.length - 1 - this.i; }
@@ -114,6 +114,8 @@ export class Snow {
     // 飛んでいく袋と、当たった顔を、かならず見る。そのあと、3つの顔がサンタのほうを向く
     const s = f.hit ? f.t - f.hit : 0, end = C ? 2.6 : 2.1; if (f.hit && s > (C ? 1 : .8) && !B.foe) { B.foe = true; B.state = 'chase'; B.t = 0; B.cool = 1.1; } if (s < end) { game.hold(); game.face(f.hit ? s < .5 ? h : V(h.x, h.y - .8, h.z) : f.from ? b.position : m.g.position.clone().add(V(0, 1.8, 0)), C ? 4 : 9); } else if (!f.done) { f.done = true; game.go(); }
   }
+  // すぐ後ろに立つ
+  snug(P, d) { const a = P.yaw, m = this.man; m.pos.x = P.pos.x + Math.sin(a) * d; m.pos.z = P.pos.z + Math.cos(a) * d; m.pos.y = floor(m.pos.x, m.pos.z); m.k = 1; m.yaw = a + Math.PI; this.i = Math.max(0, this.trail.length - 1 - Math.round(d / .85)); this.q = 0; }
   // 足あとに気づいて、たどり始める
   join(P, back) { const n = this.trail.length; if (back) { this.i = Math.max(0, n - 1 - GAP); this.land(this.trail[this.i]); } else { let b = 1e9; this.trail.forEach((o, i) => { const d = Math.hypot(o.x - this.man.pos.x, o.z - this.man.pos.z); if (d < b) { b = d; this.i = i - 1; } }); } this.state = 'trail'; this.st = 0; this.face(P); }
   face(P) { const o = this.trail[this.i + 1] || P.pos, m = this.man; if (Math.hypot(o.x - m.pos.x, o.z - m.pos.z) > .05) m.yaw = Math.atan2(o.x - m.pos.x, o.z - m.pos.z); }
@@ -134,6 +136,8 @@ export class Snow {
         if (this.dist(P) < REACH && !(this.beast.up && (C || ['breath', 'rage'].includes(this.beast.state)))) this.grab(P, game); } }
       if (see && !this.was && d < 5.5 && this.sting <= 0 && !C && this.state === 'trail') { this.sting = 9; game.punch = Math.max(game.punch, d < 3.6 ? .7 : .3); }
     }
+    this.close = d; if (!C && this.state === 'trail' && !this.beast.up) { // びっくりあり: ふり返ると遠い、また遠い、と思わせて、次は目の前
+      if (see && !this.was) this.looks++; this.off = see ? 0 : this.off + dt; if (this.looks >= this.lim && this.off > .9) { this.looks = 0; this.lim = 2 + Math.floor(Math.random() * 4); this.snug(P, 2.5); } }
     this.recoil(dt); if (this.state === 'doomed') this.flying(dt, t, P, game);
     this.was = see; m.pose(t, C);
     // 池から顔が起き上がるあいだは、足が止まり、目がそちらへ向く。にやりとするときも、見のがさない
@@ -189,6 +193,9 @@ export class Snow {
     m.pos.set(this.o.x + fs * (lead + 3.7), 0, this.o.z + fc * (lead + 3.7)); m.pos.y = floor(m.pos.x, m.pos.z); m.k = s > 0 ? Math.min(1, u * 1.6) : 1; m.tilt = (n % 2 ? 1 : -1) * .07; m.yaw = this.gy + Math.PI; m.pose(t, true); m.k = 1; const back = Math.max(0, Math.min(1, (s - DRAG + 1.75) / .8)); m.h.rotation.y = 3.0 * back * back * (3 - 2 * back); if (back > .5) m.h.rotation.x = -(back - .5) * 1.1;
     const c = Math.max(0, Math.min(1, (s - DRAG + .75) / .75)); this.tube.visible = true; this.sack.visible = false; this.cinch(c * c, s); this.focus = 3; this.want = .5; this.look(dt, t, P, true); return s > DRAG + .35 ? 'lost' : null;
   }
+  // 曲と環境音を消すとき / 曲を大きくするとき（びっくりあり）
+  get mum() { return this.beast.gulp || this.state === 'trail' && this.close < 2.7; }
+  get chased() { return ['rise', 'chase', 'breath', 'rage'].includes(this.beast.state) || this.state === 'grab'; }
   get quiet() { return this.state === 'drag'; }
   grab(P, game) { this.popped = false; this.state = 'grab'; this.st = 0; this.want = 1; game.hold(); this.q = 0; const m = this.man; this.gy = Math.atan2(P.pos.x - m.pos.x, P.pos.z - m.pos.z); if (!game.calm) game.jolt(1.5); }
   // つかまる: 顔が目の前で開き、袋をかぶせられる
