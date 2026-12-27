@@ -23,6 +23,8 @@ export const snd = {
   hop(p, v) { if (!c) return; const g = pan(p, v), t = n(); noise(t, .16, 1.1, 260, .7, 'lowpass', g, 90); osc(t, .15, .55, 74, 44, 'sine', g, .05); noise(t + .015, .17, .5, 1300, .7, 'bandpass', g, 700); this.grit(g, t + .02, .2, .6, 2200, 12); },
   // 氷に杭を突き立てる。木の硬い打撃と、足もとの氷が細かく砕ける音、分厚い氷の低い響き。q は真ん中ほど大きい
   peg(p, v, q) { if (!c) return; const g = pan(p, v), t = n(); noise(t, .03, 1.3, 850, 1.1, 'bandpass', g, 420); noise(t, .12, 1.2, 230, .8, 'lowpass', g, 80); osc(t, .3 + q * .35, .5 + q * .3, 66, 41, 'sine', g, .03); this.grit(g, t + .01, .16, .9, 2600, 16); if (q > .3) this.grit(g, t + .15, .5, .35 * q, 1500, 9); },
+  // 麻袋が、雪の上を引きずられる音
+  haul(v) { if (!c) return; const t = n(); noise(t + .04, .5, v * .8, 520, .6, 'lowpass', fx, 210); noise(t + .06, .42, v * .3, 1900, .7, 'bandpass', fx, 1100); this.grit(fx, t + .05, .4, v * .4, 2100, 14); },
   // 自分が氷をふむ音
   skid(r) { if (!c) return; const t = n(), v = r ? .42 : .26; noise(t, .06, v, 380, .8, 'lowpass', fx, 160); this.grit(fx, t, .13, v * .9, 2400, r ? 12 : 8); noise(t + .03, .14, v * .22, 3000, .8, 'bandpass', fx, 2000); },
   // 氷のきしみ / big: 池の氷が割れて、破片が降る
