@@ -1,7 +1,7 @@
-"""BGM。すべて合成した自作曲（既存の録音や旋律は使っていない）。古いテープのこもりとゆれを通し、assets/bgm1〜3.mp3 に書き出す。
+"""BGM。すべて合成した自作曲（既存の録音や旋律は使っていない）。古いテープのこもりとゆれを通し、assets/bgm1〜4.mp3 に書き出す。
 余韻は曲の頭へ回り込ませてあるので、継ぎ目なくくり返せる。前後に PAD 秒の重なりを足してあり、どこで折り返しても音がつながる。
-usage: build_bgm.py （ffmpeg が必要）"""
-import os, subprocess, numpy as np
+usage: build_bgm.py [番号...] （ffmpeg が必要。番号を付けると、その曲だけ）"""
+import os, subprocess, sys, numpy as np
 R, PAD = 44100, .5; out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'); hz = lambda m: 440 * 2 ** ((m - 69) / 12)
 class Track:
     def __init__(s, sec, seed): s.L = int(sec * R); s.dry = np.zeros((2, s.L)); s.wet = np.zeros((2, s.L)); s.r = np.random.default_rng(seed)
@@ -60,6 +60,18 @@ def snow():  # 3 雪原: 低い弦の、とけない和音。遠くでオルゴ�
         for m in ns: s.add(t, bell(m, 4.5, .17 * (.8 + .4 * r.random()), r), .45 * r.random() - .1, .85); t += .78 + .5 * r.random() ** 2
     for t in np.arange(0, 80, 8): s.add(t + .1, piano(21 + (0, 0, -2, -1, 0)[int(t // 16)], 7.5, .30, r), 0, .5)
     return s.master(5.0, 1900, 38, .0024, .045, .11)
-for i, f in enumerate((forest, field, snow), 1):
+def hill():  # 4 丘: 眠っている人の息のように、ふくらんではしぼむ低い和音。子守唄の切れはしが、音をひとつずつ忘れていく
+    s = Track(84, 21); r = s.r; B = 10.5
+    ch = [(34, 46, 53, 58, 61), (34, 46, 53, 57, 61), (32, 44, 51, 56, 59), (33, 45, 52, 56, 60)]
+    tune = [(0, 73), (1.1, 70), (2.2, 73), (3.3, 77), (4.9, 75), (6.0, 70)]
+    for b in range(8):
+        c = ch[b % 4]
+        for i, m in enumerate(c): s.add(b * B + i * .15, bow(m, 9.6, (.24, .15, .09, .07, .045)[i], r, 6 - i, .002, 3.6), (0, -.4, .4, -.2, .3)[i], .55)  # 吸って、吐く
+        for k, (u, m) in enumerate(tune):
+            if k < 6 - b % 4 * 1.5: s.add(b * B + 1.4 + u * .95 + r.random() * .05, piano(m - (1 if b % 4 == 3 else 0), 6, .20 * (.8 + .3 * r.random()), r), .2, .7)
+        s.add(b * B + .1, piano(c[0] - 12 if c[0] > 33 else c[0], 8, .26, r), 0, .4)
+    return s.master(4.6, 1700, 40, .0034, .05, .105)
+for i, f in enumerate((forest, field, snow, hill), 1):
+    if sys.argv[1:] and str(i) not in sys.argv[1:]: continue
     y = f(); p = int(PAD * R); z = np.concatenate([y[:, -p:], y, y[:, :p]], 1); L = y.shape[1]; print(f.__name__, f'{L / R:.2f}s 最大{abs(y).max():.2f} rms{np.sqrt((y ** 2).mean()):.3f} 継ぎ目の段差{abs(y[:, 0] - y[:, -1]).max():.4f} ふだんの段差{abs(np.diff(y)).max():.4f}')
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(R), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '80k', f'{out}/bgm{i}.mp3'], input=z.T.astype('<f4').tobytes(), check=True)

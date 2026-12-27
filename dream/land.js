@@ -17,11 +17,13 @@ export const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b 
 const wob = (x, z) => Math.sin(x * .061 + z * .043) * 5 + Math.sin(z * .083 - x * .05) * 4;
 // 1ステージ=1つの土地。その土地が果てまで続く
 export const STAGE = { k: 0, n: 0, r: 46 }; // k:土地、n:何番目のステージか
-export const ORDER = [0, 1, 3];
+export const ORDER = [0, 1, 3, 4];
+// 丘のステージでは、大きな寝顔の上も歩ける。f はその高さ
+export const RISE = { f: null };
 // 雪原の池。氷の上は歩ける
 export const POND = { x: FIELDS[3].at[0] - 3, z: FIELDS[3].at[1] + 4, r: 11, y: -.85 };
 export const pondD = (x, z) => { const a = Math.atan2(z - POND.z, x - POND.x); return Math.hypot(x - POND.x, z - POND.z) - .8 * Math.sin(a * 3) - .5 * Math.sin(a * 5 + 1); }; // 池の中心からの、ふちのゆがみを除いた距離
-export const floor = (x, z) => STAGE.k === 3 && pondD(x, z) < POND.r + .5 ? Math.max(POND.y, height(x, z)) : height(x, z);
+export const floor = (x, z) => STAGE.k === 3 && pondD(x, z) < POND.r + .5 ? Math.max(POND.y, height(x, z)) : RISE.f ? Math.max(RISE.f(x, z), height(x, z)) : height(x, z);
 export const weight = (k, x, z) => { if (STAGE.k >= 0) return k === STAGE.k ? 1 : 0; const [a, b] = FIELDS[k].at; return 1 - ss(44, 76, Math.hypot(x - a, z - b) + wob(x, z)); };
 export function height(x, z) {
   const r = Math.hypot(x, z), hub = ss(4, 24, r); let h = hub * (.55 * Math.sin(x * .052 + 1) * Math.cos(z * .047) + .22 * Math.sin(x * .16 + z * .11) + .07 * Math.sin(x * .55 - z * .4) * Math.sin(z * .6));
@@ -39,7 +41,7 @@ export function pathDist(x, z) { let m = 1e9; for (const [a, b, c, d] of segs) {
 // 障害物（円）
 const hash = new Map(), hk = (x, z) => Math.floor(x / 6) * 1000 + Math.floor(z / 6);
 // ステージを切り替える前に、前の土地の記録を消す
-export function setStage(n) { const k = ORDER[n]; STAGE.k = k; STAGE.n = n; hash.clear(); STUMPS.length = HEADS.length = 0; BARE.length = 0; const [x, z] = FIELDS[k].at; if (k !== 3) BARE.push(k ? [x + 1.2, z + 1.6] : [x + 1.6, z - 2]); }
+export function setStage(n) { const k = ORDER[n]; STAGE.k = k; STAGE.n = n; RISE.f = null; hash.clear(); STUMPS.length = HEADS.length = 0; BARE.length = 0; const [x, z] = FIELDS[k].at; if (k !== 3) BARE.push(k ? [x + 1.2, z + 1.6] : [x + 1.6, z - 2]); }
 export function block(x, z, r, off) { const o = { x, z, r, off }; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = hk(x + i * 6, z + j * 6); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(o); } return o; }
 export function collide(p, r) { for (const o of hash.get(hk(p.x, p.z)) || []) { if (o.off) continue; const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), m = o.r + r; if (d < m && d > 1e-4) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); } } }
 export const solidAt = (x, z) => (hash.get(hk(x, z)) || []).some((o) => !o.off && Math.hypot(o.x - x, o.z - z) < o.r);
@@ -82,7 +84,7 @@ export class Land {
     const [fx, fz] = FIELDS[STAGE.k].at, hr = rng(31 + STAGE.k), forest = STAGE.k === 0;
     for (let i = 0; forest && i < 16000 && HEADS.length < 20; i++) { const x = fx + (hr() - .5) * 90, z = fz + (hr() - .5) * 90, d = pathDist(x, z); if (weight(0, x, z) < .6 || d < 1.9 || d > 4.6 || HEADS.some((o) => Math.hypot(o.x - x, o.z - z) < 7.5)) continue; let b = null; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, tx = x + Math.cos(a) * 3.4, tz = z + Math.sin(a) * 3.4, q = pathDist(tx, tz); if (!b || q > b.q) b = { q, tx, tz }; } if (b.q < 3.6 || Math.hypot(b.tx - fx - 1.6, b.tz - fz + 2) < 3 || !clearAt(b.tx, b.tz, 2)) continue; HEADS.push({ x, z, tx: b.tx, tz: b.tz }); block(b.tx, b.tz, .7); }
     for (const o of HEADS) block(o.x, o.z, 1.3, true); // 実の真下には木を生やさない
-    for (let i = 0; i < 9000 && STUMPS.length < 11; i++) { const x = fx + (hr() - .5) * 86, z = fz + (hr() - .5) * 86, d = pathDist(x, z); if (d < 1.9 || d > 5 || Math.hypot(x - fx, z - fz) > STAGE.r - 5 || STUMPS.some((o) => Math.hypot(o.x - x, o.z - z) < 11) || !clearAt(x, z, 1.4)) continue; const s = .8 + hr() * .35; STUMPS.push({ x, z, s, y: height(x, z) + .58 * s }); block(x, z, .46 * s); BARE.push([x, z]); }
+    for (let i = 0; i < 9000 && STUMPS.length < 11; i++) { const x = fx + (hr() - .5) * 86, z = fz + (hr() - .5) * 86, d = pathDist(x, z); if (d < 1.9 || d > 5 || Math.hypot(x - fx, z - fz) > STAGE.r - 5 || STAGE.k === 4 && Math.hypot(x - fx, z - fz) < 24 || STUMPS.some((o) => Math.hypot(o.x - x, o.z - z) < 11) || !clearAt(x, z, 1.4)) continue; const s = .8 + hr() * .35; STUMPS.push({ x, z, s, y: height(x, z) + .58 * s }); block(x, z, .46 * s); BARE.push([x, z]); }
   }
   maps() { // 地形の情報をテクスチャにし、草のシェーダーから読む
     const a = new Float32Array(MN * MN * 4), b = new Float32Array(MN * MN * 4), H = THREE.DataUtils.toHalfFloat, ha = new Uint16Array(a.length), hb = new Uint16Array(a.length); this.raw = [a, b];

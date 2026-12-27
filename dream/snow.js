@@ -56,10 +56,18 @@ export class Snow {
     this.man = new Santa(scene); this.steps = new Marks(scene, 0, .4, .58); this.holes = new Marks(scene, 1, .5, .5);
     const mats = { snow: tri(A.plaster, A.plaster_n, 1.7, { rough: .75, bump: .5, dirt: .12 }), head: rawHead('doll'), eye: new THREE.SphereGeometry(1, 24, 16), iris: eyeMat() }; this.l = [];
     for (let i = 0; i < 4000 && this.l.length < 11; i++) { const a = r() * 6.28, d = 15 + r() * 24, x = POND.x + Math.sin(a) * d, z = POND.z + Math.cos(a) * d; if (Math.hypot(x - cx, z - cz) > STAGE.r - 3 || !clearAt(x, z, 1.4) || this.l.some((o) => Math.hypot(o.x - x, o.z - z) < 8)) continue; this.l.push(snowman(scene, x, z, r, mats)); }
-    this.pond(r); this.flakes(low ? 500 : 1100); this.bag();
+    this.relic(scene); this.pond(r); this.flakes(low ? 500 : 1100); this.bag();
     { const m = this.bits = new THREE.InstancedMesh(lumpy(), new THREE.MeshStandardMaterial({ color: 0xdcd8e6, roughness: .8 }), 26); m.frustumCulled = false; m.count = 0; scene.add(m); this.bit = []; }
     this.slow = .85; this.glare = this.shut = 0; this.focus = 9; this.beast = new Beast(scene); this.glow = new THREE.PointLight(0xff7a2a, 0, 16, 1.8); scene.add(this.glow); const B = this.beast; this.warm = [this.ice0.g, this.bits, this.sack, this.tube, B.body, ...B.h.flatMap((o) => [o.sp, o.dr]), ...this.l.map((o) => o.face)]; this.reset();
   }
+  // 池のほとりで黒く焼けて傾いている、別のカカシ。池からのびた焼けあとと、そばの石
+  relic(scene) {
+    let q = null, m = 1e9; for (let i = 0; i < 60; i++) { const a = this.a0 + (i % 2 ? 1 : -1) * (.25 + i * .02), d = POND.r + 4.4, x = POND.x + Math.sin(a) * d, z = POND.z + Math.cos(a) * d, e = i + (solidAt(x, z) || this.l.some((o) => Math.hypot(o.x - x, o.z - z) < 3) ? 99 : 0); if (e < m) { m = e; q = { x, z, a }; } }
+    const o = this.old = new Santa(scene); o.pos.set(q.x, height(q.x, q.z) - .1, q.z); o.yaw = q.a + Math.PI; o.tilt = 0; o.k = 1; o.jaw = .9; o.pose(0, true); o.fa = -q.a; o.topple(.56); o.char(.95); o.pack.visible = false; block(q.x, q.z, .4); this.rq = q;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); for (let i = 0; i < 90; i++) { const u = Math.random(), w = 10 + 26 * u, px = 64 + (Math.random() - .5) * w * 1.6, py = 8 + u * 104, g = x.createRadialGradient(px, py, 0, px, py, 8 + 12 * Math.random()); g.addColorStop(0, 'rgba(14,9,10,.5)'); g.addColorStop(1, 'rgba(16,11,12,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+    const g = new THREE.PlaneGeometry(4.6, 6.4, 14, 18).rotateX(-Math.PI / 2), p = g.attributes.position, s = Math.sin(q.a), k = Math.cos(q.a); for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = p.getZ(i) - 1.4, X = q.x + u * k + v * s, Z = q.z - u * s + v * k; p.setXYZ(i, X, floor(X, Z) + .05, Z); } g.computeVertexNormals(); const h = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 })); scene.add(h);
+  }
+  lay(things) { const q = this.rq; things.l.filter((o) => o.kind === 'stone').slice(-2).forEach((o, i) => { const a = q.a + (i ? 1.9 : -1.6), x = q.x + Math.sin(a) * (1.1 + i * .3), z = q.z + Math.cos(a) * (1.1 + i * .3); things.put(o, x, floor(x, z), z); }); }
   pond(r) {
     const N = 96, ring = (f, y) => { const g = new THREE.CircleGeometry(1, N).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), d = Math.hypot(p.getX(i), p.getZ(i)) * f(a); p.setXYZ(i, Math.cos(a) * d, y, Math.sin(a) * d); } return g; };
     const m = new THREE.MeshStandardMaterial({ color: 0x5d7486, roughness: .16, transparent: true, opacity: .36, envMapIntensity: .9 }); m.onBeforeCompile = (s) => { s.uniforms.tP = { value: A.plaster }; s.uniforms.tN = { value: A.plaster_n }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xz;');
@@ -150,7 +158,8 @@ export class Snow {
   pondWatch(dt, P, game) {
     const D = pondD(P.pos.x, P.pos.z), B = this.beast; if (B.state !== 'sleep' ) return; const on = D < POND.r - .3;
     if (on && !this.on) { this.on = true; this.calls++; if (this.calls > 1) snd.ice(.3 + this.calls * .15); } else if (!on && D > POND.r + .8) this.on = false; // ふちで足ぶみしても、1回と数える
-    this.mid = D < MID ? this.mid + dt : Math.max(0, this.mid - dt * .5); if (D < MID && Math.floor(this.mid / 3) !== Math.floor((this.mid - dt) / 3)) snd.ice(.2 + this.mid * .05); const s = Math.min(1, Math.max(this.mid / STAY, (this.calls - 1) / CALLS)); B.stir += (s * .8 - B.stir) * (1 - Math.exp(-2 * dt)); if (this.calls >= CALLS || this.mid >= STAY) { B.wake(P); this.burst(); if (!game.calm) game.punch = .6; }
+    this.mid = D < MID ? this.mid + dt : Math.max(0, this.mid - dt * .5); if (D < MID && Math.floor(this.mid / 3) !== Math.floor((this.mid - dt) / 3)) snd.ice(.2 + this.mid * .05); const sd = pondD(this.man.pos.x, this.man.pos.z), s = Math.min(1, Math.max(this.mid / STAY, (this.calls - 1) / CALLS, this.state === 'trail' && sd < POND.r + 7 ? .6 + .1 * Math.min(3, game.fails) : 0)); // サンタが近くへ来ると、氷の下の目が開く
+    B.stir += (s * .8 - B.stir) * (1 - Math.exp(-2 * dt)); if (this.calls >= CALLS || this.mid >= STAY) { B.wake(P); this.burst(); if (!game.calm) game.punch = .6; }
   }
   // 顔が起き上がった所の氷が割れて、破片が飛ぶ
   burst() { const B = this.beast; this.ice0.go(B.h.map((o) => o.home)); for (let i = 0; i < 70; i++) { const h = B.h[i % 3].home, a = Math.random() * 6.28, d = Math.random() * 1.8; B.fire.add(V(h.x + Math.cos(a) * d, POND.y + .1, h.z + Math.sin(a) * d), V(Math.cos(a) * (.5 + Math.random()), 1 + Math.random() * 2.4, Math.sin(a) * (.5 + Math.random())), .5 + Math.random() * .9, .9 + Math.random() * 1.2, -1); } }

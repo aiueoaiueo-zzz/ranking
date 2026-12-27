@@ -3,8 +3,8 @@ export const A = {};
 const url = (n) => new URL('./assets/' + n, import.meta.url).href;
 export async function loadAll(progress) {
   const names = ['plaster.jpg', 'plaster_n.jpg', 'fern.webp', 'dirt.jpg', 'dirt_n.jpg', 'grass.jpg', 'oak.jpg', 'oak_n.jpg', 'pine.jpg', 'leaf_pine.webp', 'leaf_ash.webp', 'far.webp', 'cloth.jpg', 'cloth_n.jpg'];
-  let done = 0; const tick = (v) => { progress(++done / (names.length + 5)); return v; }, L = new THREE.TextureLoader(), get = (n, t) => fetch(url(n)).then((r) => { if (!r.ok) throw new Error(n); return r[t](); }).then(tick);
-  const [hm, ej, cj, sj, bj] = await Promise.all([get('head.json', 'json'), get('env.json', 'json'), get('crowd.json', 'json'), get('snow.json', 'json'), get('body.json', 'json'),
+  let done = 0; const tick = (v) => { progress(++done / (names.length + 6)); return v; }, L = new THREE.TextureLoader(), get = (n, t) => fetch(url(n)).then((r) => { if (!r.ok) throw new Error(n); return r[t](); }).then(tick);
+  const [hm, ej, cj, sj, bj, hj] = await Promise.all([get('head.json', 'json'), get('env.json', 'json'), get('crowd.json', 'json'), get('snow.json', 'json'), get('body.json', 'json'), get('hill.json', 'json'),
     ...names.map(async (n) => { const t = await L.loadAsync(url(n)); if (!n.includes('_n')) t.colorSpace = /^(plaster|cloth)/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; A[n.split('.')[0]] = t; tick(); })]);
   const buf = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer, hb = buf(hm.data), eb = buf(ej.data), em = ej.acc;
   const T = { float32: Float32Array, int8: Int8Array, int16: Int16Array, uint8: Uint8Array, uint16: Uint16Array, uint32: Uint32Array };
@@ -18,7 +18,7 @@ export async function loadAll(progress) {
   A.shut = normals(f('shutP'), h('shutI')); A.open = normals(f('openP'), h('openI')); A.depth = hm.depth;
   for (const [g, k] of [[hg, 'info'], [lg, 'linfo'], [A.shut, 'shutF'], [A.open, 'openF']]) { g.setAttribute('info', new THREE.BufferAttribute(h(k), 4, true)); g.setAttribute('rest', g.attributes.position); g.setAttribute('restN', g.attributes.normal.clone()); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.4; }
   A.head = hg; A.headLow = lg; A.eyes = hm.eyes;
-  A.crowd = {}; for (const j of [cj, sj]) { const cb = buf(j.data); for (const k in j.acc) { const [o, n, t] = j.acc[k], d = new T[t](cb, o, n), id = k.slice(0, -1), f = k.at(-1); (A.crowd[id] ||= {})[f] = 'PJSE'.includes(f) ? Float32Array.from(d, (v) => v * j.q) : f === 'N' ? Float32Array.from(d, (v) => v / 127) : f === 'I' ? d : d; } } for (const k in A.crowd) { const c = A.crowd[k]; c.F_ = c.F; c.F = c.I; c.I = c.F_; } A.crowdEyes = cj.eyes; A.snowEyes = sj.eyes;
+  A.crowd = {}; for (const j of [cj, sj, hj]) { const cb = buf(j.data); for (const k in j.acc) { const [o, n, t] = j.acc[k], d = new T[t](cb, o, n), id = k.slice(0, -1), f = k.at(-1); (A.crowd[id] ||= {})[f] = 'PJSE'.includes(f) ? Float32Array.from(d, (v) => v * j.q) : f === 'N' ? Float32Array.from(d, (v) => v / 127) : f === 'I' ? d : d; } } for (const k in A.crowd) { const c = A.crowd[k]; c.F_ = c.F; c.F = c.I; c.I = c.F_; } A.crowdEyes = cj.eyes; A.snowEyes = sj.eyes; A.hillEyes = hj.eyes;
 }
 
 // 霧: 見上げるほど明るい空の色に溶ける。色と濃さは土地ごとに混ざる（fogNear=濃さ, fogFar=高い所の色を1つに詰めた値）

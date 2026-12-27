@@ -86,8 +86,9 @@ def sub(D, f, sel):  # 選んだ三角形を4分割。境目に穴があかな�
         else:
             poly = [a] + ([m[0]] if m[0] is not None else []) + [b] + ([m[1]] if m[1] is not None else []) + [c] + ([m[2]] if m[2] is not None else []); r = next(i for i, x in enumerate(poly) if x >= len(D) - len(ue)); poly = poly[r:] + poly[:r]; o += [[poly[0], poly[i], poly[i + 1]] for i in range(1, len(poly) - 1)]
     return D, np.array(o)
-face('old', old, mix(eyeWide=1.1, browDown=.5, browInnerUp=.5, mouthSmile=.75, mouthUpperUp=.55, mouthLowerDown=.6, noseSneer=.5, jawOpen=.13), 13000, -9.6, {'J': mix(jawOpen=1.05, mouthSmile=-.5, mouthFunnel=.2)}, wrinkle, 1, 2600)
-face('doll', doll, mix(eyeWide=.7, mouthPucker=.35), 5200, -9.2, mouth=False)
-# J:口を開く S:にやりと笑う E:目を開く
-face('gaunt', gaunt, mix(eyeBlink=1, browInnerUp=.7, jawOpen=.06), 8000, -13, {'J': mix(jawOpen=1.35, mouthFunnel=.6, browDown=.5), 'S': mix(mouthSmile=2.1, mouthUpperUp=.75, mouthLowerDown=.75, mouthStretch=.7, cheekSquint=.9, cheekPuff=.3, jawOpen=.10, browInnerUp=-.7, browDown=.5, browOuterUp=1), 'E': mix(eyeBlink=-1, eyeWide=.9)}, None, 0, 2200)
-json.dump({'q': 1 / 8000, 'acc': acc, 'eyes': eyes, 'data': base64.b64encode(bytes(blob)).decode()}, open(f'{out}/snow.json', 'w')); print(len(blob) // 1024, 'KB')
+if __name__ == '__main__':
+    face('old', old, mix(eyeWide=1.1, browDown=.5, browInnerUp=.5, mouthSmile=.75, mouthUpperUp=.55, mouthLowerDown=.6, noseSneer=.5, jawOpen=.13), 13000, -9.6, {'J': mix(jawOpen=1.05, mouthSmile=-.5, mouthFunnel=.2)}, wrinkle, 1, 2600)
+    face('doll', doll, mix(eyeWide=.7, mouthPucker=.35), 5200, -9.2, mouth=False)
+    # J:口を開く S:にやりと笑う E:目を開く
+    face('gaunt', gaunt, mix(eyeBlink=1, browInnerUp=.7, jawOpen=.06), 8000, -13, {'J': mix(jawOpen=1.35, mouthFunnel=.6, browDown=.5), 'S': mix(mouthSmile=2.1, mouthUpperUp=.75, mouthLowerDown=.75, mouthStretch=.7, cheekSquint=.9, cheekPuff=.3, jawOpen=.10, browInnerUp=-.7, browDown=.5, browOuterUp=1), 'E': mix(eyeBlink=-1, eyeWide=.9)}, None, 0, 2200)
+    json.dump({'q': 1 / 8000, 'acc': acc, 'eyes': eyes, 'data': base64.b64encode(bytes(blob)).decode()}, open(f'{out}/snow.json', 'w')); print(len(blob) // 1024, 'KB')

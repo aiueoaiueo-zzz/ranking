@@ -1,6 +1,6 @@
 // 環境音はその場で合成し、BGMは曲のファイルを流す。見つかった・つかまったなどを知らせる効果音は、入れない。
 let c, out, fx, own, wet, nb; // own: 足音だけの通り道。ほかの音が消えても残る
-const BGM = .5, FX = 2.4, LOOP = [76.8, 84, 80]; // 曲の音量と、1周の秒数。FX は環境音の大きさ
+const BGM = .5, FX = 2.4, LOOP = [76.8, 84, 80, 84]; // 曲の音量と、1周の秒数。FX は環境音の大きさ
 const n = () => snd.clock ? snd.clock() : c.currentTime; // clock は動画の書き出し用
 function noise(t, d, v, f, q, type = 'bandpass', dest = fx, f2 = f) { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + d); b.Q.value = q; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d * .25); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t + d + .05); s.onended = () => g.disconnect(); }
 function osc(t, d, v, f, f2, type = 'sine', dest = fx, at = .2) { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d * at); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(dest); o.start(t); o.stop(t + d + .05); o.onended = () => g.disconnect(); }
@@ -37,6 +37,10 @@ export const snd = {
   // 首のない人の、重い足音。かかとが落ちる鈍い打撃、体重でしずむ土、少し遅れてつま先。スマホの小さなスピーカーでも重さが出るよう、100〜300Hz にも芯を置く
   tread(p, v) { if (!c) return; const g = pan(p, v, own), t = n(); osc(t, .34, 1.0, 82, 34, 'sine', g, .03); osc(t, .16, .7, 168, 88, 'sine', g, .04); noise(t, .05, 1.5, 300, .7, 'lowpass', g, 140); noise(t + .01, .30, 1.3, 190, .8, 'lowpass', g, 60); this.grit(g, t + .02, .2, .28, 620, 9); osc(t + .15, .18, .4, 74, 42, 'sine', g, .05); noise(t + .14, .17, .75, 240, .7, 'lowpass', g, 90); this.grit(g, t + .15, .16, .16, 900, 6); noise(t + .02, .5, .5, 120, .7, 'lowpass', wet, 60); },
   step(w, r, sn) { if (!c) return; const fx = own, t = n(), v = r ? .42 : .26; if (sn) { noise(t, .2, v * 1.1, 1100, .9, 'bandpass', fx, 700); noise(t + .06, .14, v * .7, 2600, 1.2, 'bandpass', fx); return; } noise(t, .16, v, 320, .8, 'bandpass', fx); noise(t + .02, .12, v * .5, 1900, .7, 'bandpass', fx); if (w) { noise(t + .03, .22, v * .9, 750, 1.6, 'bandpass', fx, 1700); } },
+  // 寝息。ふくらんで、しぼむ
+  snore(p, v) { if (!c) return; const g = pan(p, v), t = n(); noise(t, 2.2, .7, 230, .7, 'lowpass', g, 420); noise(t + 2.5, 2.9, .9, 300, .6, 'lowpass', g, 130); },
+  // あくび。長く吸いこみ、のどの奥で低くうなりながら吐く
+  yawn(p, v, big) { if (!c) return; const g = pan(p, v), t = n(), k = big ? 1.9 : 1, f = big ? .55 : 1; noise(t, 1.3 * k, .8, 420 * f, .8, 'bandpass', g, 760 * f); noise(t + 1.15 * k, 1.7 * k, 1.1, 620 * f, .7, 'bandpass', g, 300 * f); osc(t + 1.1 * k, 1.6 * k, .28, 104 * f, 82 * f, 'sawtooth', g, .35); noise(t + 1.1 * k, 1.6 * k, .8, 200 * f, .8, 'lowpass', g, 130 * f); },
   creak(p, v) { if (!c) return; const g = pan(p, v), t = n(); osc(t, .9, .2, 210, 168, 'sawtooth', g, .4); osc(t + .1, .8, .12, 431, 390, 'triangle', g, .4); noise(t, .9, .25, 900, 8, 'bandpass', g, 700); },
   flick(ok) { if (!c) return; const t = n(); noise(t, .05, .5, 3800, 1.4); noise(t + .05, .03, .4, 5600, 2); if (ok) noise(t + .07, .5, .16, 620, .6, 'bandpass', fx, 340); },
   thud(p, v, metal) { if (!c) return; const g = pan(p, v), t = n(); if (metal) for (const f of [1240, 1873, 2710]) osc(t, .22, .16, f, f * .98, 'triangle', g, .02); noise(t, .13, .8, metal ? 900 : 240, 1, 'bandpass', g, 110); },
