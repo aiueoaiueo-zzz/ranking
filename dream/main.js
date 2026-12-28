@@ -13,7 +13,7 @@ import { snd } from './sound.js';
 // 進行役。ステージ1: 森（hang.js, mouth.js）、ステージ2: ひまわり畑（sun.js）、ステージ3: 雪原（snow.js）、ステージ4: 丘（hill.js）。field は、いまのステージ2〜4。目的は画面に出さない。
 const $ = (s) => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x, y, z), touch = matchMedia('(pointer:coarse)').matches, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 document.body.classList.toggle('touch', touch);
-const r = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: false, powerPreference: 'high-performance' }), cam = new THREE.PerspectiveCamera(58, 1, .1, 220); cam.rotation.order = 'YXZ'; const post = new Post(r, touch);
+const r = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: false, powerPreference: 'high-performance' }), cam = new THREE.PerspectiveCamera(58, 1, .1, 220); cam.rotation.order = 'YXZ'; const post = new Post(r, touch); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; let shadeN = 0;
 const P = { pos: V(0, 1.6, 5), yaw: 0, pitch: 0, speed: 0, fwd: V(0, 0, -1), bob: 0, hfov: .6 }, keys = {}, joy = { x: 0, y: 0 };
 let scene = null, envT = null, blaze = null, gaze = null, aimed = false, warm = 0, back = null, field = null, FX = 0, FZ = 0, mode = 'load', T = 0, land, heads = [], guard, things, mouth, dread = 0, black = 1, sens = 1, locked = false, vx = 0, vz = 0, sd = 0, out = 0, eater = null, frozen = false, used = false, start = V(0, 0, 0), yaw0 = 0;
 const DIE = 1.5; // 口に入ってから、のみこまれるまでの秒数
@@ -106,7 +106,7 @@ function step(dt) {
   else if (mode === 'title') { black = Math.max(0, black - dt * .5); const h = heads[title], o = HEADS[title], a = Math.atan2(h.home.x - o.tx, h.home.z - o.tz) + .35 + Math.sin(T * .1) * .06, d = cam.aspect < 1 ? 7.6 : 8; P.pos.set(h.home.x + Math.sin(a) * d, 0, h.home.z + Math.cos(a) * d); P.pos.y = height(P.pos.x, P.pos.z) + 1.5; cam.position.copy(P.pos); cam.fov = cam.aspect < 1 ? 74 : 56; cam.updateProjectionMatrix(); cam.lookAt(h.home.x, P.pos.y + (cam.aspect < 1 ? 2.6 : 2.1), h.home.z); cam.getWorldDirection(P.fwd); assign(heads); heads.forEach((q) => { q.roll = 0; q.update(dt, T, P, game); }); post.u.focus.value = 7; }
 }
 let title = 0; const end = () => { free(); document.exitPointerLock?.(); document.body.classList.remove('on'); };
-function draw() { if (mouth?.g.visible) mouth.light(scene, land); else land.update(fdt, T, cam); post.u.time.value = T % 100; post.u.dread.value = dread; post.u.black.value = Math.max(black, mode === 'play' && field ? field.shut : 0); post.render(scene, cam); }
+function draw() { if (mouth?.g.visible) mouth.light(scene, land); else { land.update(fdt, T, cam); if (!touch || shadeN++ % (post.scale < .8 ? 4 : 2) === 0 || window.dbg?.hold) r.shadowMap.needsUpdate = true; } post.u.time.value = T % 100; post.u.dread.value = dread; post.u.black.value = Math.max(black, mode === 'play' && field ? field.shut : 0); post.render(scene, cam); }
 let last = 0, W = 0, H = 0, slow = .016;
 function frame(n) {
   requestAnimationFrame(frame); if (window.dbg?.hold) return; const raw = (n - last) / 1000; last = n; if (innerWidth !== W || innerHeight !== H) { W = innerWidth; H = innerHeight; cam.aspect = W / H; cam.updateProjectionMatrix(); post.size(W, H); }
@@ -136,7 +136,7 @@ function build(k) {
   if (scene) { Land.free(scene, land); for (const o of [...cam.children]) { o.traverse((q) => { q.geometry?.dispose(); q.material?.dispose(); }); cam.remove(o); } }
   game.fails = 0; snd.place(k); setStage(k); [FX, FZ] = FIELDS[STAGE.k].at; scene = new THREE.Scene(); scene.environment = envT ||= Land.env(r); scene.add(cam); land = new Land(scene, touch); heads = []; guard = field = mouth = blaze = null; game.taken = null; post.u.sun.value = 0;
   if (k >= 2) { field = new (k === 2 ? Snow : Hill)(scene, cam, touch); start.copy(field.start); start.y = height(start.x, start.z) + 1.6; yaw0 = field.yaw0; } else if (k) { field = new Sun(scene, cam, touch, r); start.copy(field.start); start.y = height(start.x, start.z) + 1.6; yaw0 = Math.atan2(start.x - field.g0.x, start.z - field.g0.z); } else forest();
-  things = new Things(scene, cam); things.sx = start.x; things.sz = start.z; things.reset();
+  things = new Things(scene, cam); things.sx = start.x; things.sz = start.z; things.reset(); land.shade(cam);
   // 切り替わる瞬間に固まらないよう、描画プログラムを先に準備しておく
   const f = things.fire; f.visible = true; post.size(64, 64); land.snap = true; land.update(.016, 0, cam); r.setRenderTarget(post.a); r.compile(scene, cam); r.setRenderTarget(null);
   if (field?.ready) { field.ready(P); P.pos.y = start.y; cam.position.copy(P.pos); r.setRenderTarget(post.a); r.compile(scene, cam); r.setRenderTarget(null); draw(); field.reset(); draw(); }

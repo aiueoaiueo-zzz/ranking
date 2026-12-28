@@ -2,10 +2,10 @@ import * as THREE from 'three';
 export const A = {};
 const url = (n) => new URL('./assets/' + n, import.meta.url).href;
 export async function loadAll(progress) {
-  const names = ['plaster.jpg', 'plaster_n.jpg', 'fern.webp', 'dirt.jpg', 'dirt_n.jpg', 'grass.jpg', 'oak.jpg', 'oak_n.jpg', 'pine.jpg', 'leaf_pine.webp', 'leaf_ash.webp', 'far.webp', 'cloth.jpg', 'cloth_n.jpg'];
+  const names = ['plaster.jpg', 'plaster_n.jpg', 'fern.webp', 'dirt.jpg', 'dirt_n.jpg', 'grass.jpg', 'oak.jpg', 'oak_n.jpg', 'pine.jpg', 'leaf_pine.webp', 'leaf_ash.webp', 'far.webp', 'cloth.jpg', 'cloth_n.jpg', 'bark.webp'];
   let done = 0; const tick = (v) => { progress(++done / (names.length + 6)); return v; }, L = new THREE.TextureLoader(), get = (n, t) => fetch(url(n)).then((r) => { if (!r.ok) throw new Error(n); return r[t](); }).then(tick);
   const [hm, ej, cj, sj, bj, hj] = await Promise.all([get('head.json', 'json'), get('env.json', 'json'), get('crowd.json', 'json'), get('snow.json', 'json'), get('body.json', 'json'), get('hill.json', 'json'),
-    ...names.map(async (n) => { const t = await L.loadAsync(url(n)); if (!n.includes('_n')) t.colorSpace = /^(plaster|cloth)/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; A[n.split('.')[0]] = t; tick(); })]);
+    ...names.map(async (n) => { const t = await L.loadAsync(url(n)); if (!/_n|bark/.test(n)) t.colorSpace = /^(plaster|cloth)/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; A[n.split('.')[0]] = t; tick(); })]);
   const buf = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer, hb = buf(hm.data), eb = buf(ej.data), em = ej.acc;
   const T = { float32: Float32Array, int8: Int8Array, int16: Int16Array, uint8: Uint8Array, uint16: Uint16Array, uint32: Uint32Array };
   { const b = buf(bj.data); A.body = { bones: bj.bones, parent: bj.parent, pos: bj.pos, skin: {}, cloth: {}, hand: {} }; for (const k in bj.acc) { const [o, n, t] = bj.acc[k], d = new T[t](b, o, n); A.body[k.slice(0, -1)][k.at(-1)] = k.endsWith('P') ? Float32Array.from(d, (v) => v * bj.q) : d; } }
@@ -26,12 +26,35 @@ export const packRGB = (c) => Math.round(c.r * 255) * 65536 + Math.round(c.g * 2
 export const fogGLSL = `vec3 unp(float f){return vec3(floor(f/65536.),floor(mod(f,65536.)/256.),mod(f,256.))/255.;}
 vec3 skyFog(float y,vec3 lo,float hi){float k=smoothstep(.0,.62,y);return mix(lo,unp(hi),k*k*.9+smoothstep(-.12,.16,y)*.1);}`;
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogP;\n#endif'; THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogP=mvPosition.xyz;\n#endif';
-THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear,fogFar;varying vec3 vFogP;${fogGLSL}\n#endif`;
+THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear,fogFar;varying vec3 vFogP;${fogGLSL}
+ float dh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+ float dn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dh(i),dh(i+vec2(1.,0.)),f.x),mix(dh(i+vec2(0.,1.)),dh(i+1.),f.x),f.y);}
+ // 木もれ日: 光の向きにそって、明るい所と暗い所のまだらを落とす。強さは fogNear の整数の桁
+ float dapple(){float k=floor(fogNear)*.1;if(k<.01)return 1.;vec3 w=cameraPosition+vFogP*mat3(viewMatrix);vec2 p=w.xz+w.y*vec2(.4545,.6364);float n=dn(p*.62)*.68+dn(p*1.9+7.)*.32;return mix(1.,.22+1.2*smoothstep(.30,.66,n),k);}
+#endif`;
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
+ #if defined( USE_FOG ) && UNROLLED_LOOP_INDEX == 0
+ directLight.color*=dapple();
+ #endif`);
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
  float fd=length(vFogP);vec3 fw=normalize(vFogP);float fy=dot(viewMatrix[1].xyz,fw);float wy=cameraPosition.y+fy*fd;
- float ft=1.-exp(-pow(fd*fogNear,1.55)*(1.+.9*exp(-max(wy,0.)*.55)));gl_FragColor.rgb=mix(gl_FragColor.rgb,skyFog(fy,fogColor,fogFar),clamp(ft,0.,1.));
+ float ft=1.-exp(-pow(fd*fract(fogNear),1.55)*(1.+.9*exp(-max(wy,0.)*.55)));gl_FragColor.rgb=mix(gl_FragColor.rgb,skyFog(fy,fogColor,fogFar),clamp(ft,0.,1.));
 #endif`;
 
+// 木の皮: 焼きこんだ凹凸(bark)と、上の面や根元の苔。雪のステージでは、苔のかわりに雪がのる
+export function mossy(m, k, snow) {
+  m.normalMap = A.bark; m.normalScale.set(1.15, 1.15); m.customProgramCacheKey = () => 'moss' + k + !!snow; m.onBeforeCompile = (s) => { s.uniforms.mT = { value: A.grass }; s.uniforms.mP = { value: A.plaster };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vM,vMN;').replace('#include <project_vertex>', `#include <project_vertex>
+      {vec4 w=vec4(transformed,1.);vec3 q=objectNormal;
+      #ifdef USE_INSTANCING
+      w=instanceMatrix*w;q=mat3(instanceMatrix)*q;
+      #endif
+      vM=(modelMatrix*w).xyz;vMN=mat3(modelMatrix)*q;}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vM,vMN;uniform sampler2D mT,mP;float mo;').replace('#include <color_fragment>', `#include <color_fragment>
+      {vec3 n=normalize(vMN),a=abs(n);bool X=a.x>a.z;vec2 q=X?vM.zy:vM.xy;float b=texture2D(mP,q*.23).g*.75+texture2D(mP,q*1.1).r*.3;diffuseColor.rgb*=texture2D(normalMap,vNormalMapUv).b*1.12;
+      ${snow ? 'mo=smoothstep(.45,.75,n.y+b*.35);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.60,.68),mo);' : `mo=smoothstep(.40,.72,b+n.y*.55+${k.toFixed(2)}+.22*smoothstep(2.2,.0,vM.y));diffuseColor.rgb=mix(diffuseColor.rgb*.82,vec3(.30,.36,.12)*(dot(texture2D(mT,q*1.7).rgb,vec3(.33))*3.6+.10),mo*.9);`}}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.97,mo);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,mo*.55));'); }; return m;
+}
 // 石膏の肌。変形前の座標で三方向から貼るので、表情が動いてもひびが滑らない
 export function skin(o = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: .7, color: 0xffffff, side: o.side ?? THREE.FrontSide });
@@ -54,12 +77,28 @@ export function skin(o = {}) {
       c=mix(c,vec3(.20,.24,.13),smoothstep(.55,1.,rn.y*.7+pl.g*.5)*smoothstep(.75,1.15,vR.y)*.3);
       c=mix(c,c*vec3(1.05,.56,.55),vI.y*.95);
       if(part>.5)c=part>1.5?mix(vec3(.50,.43,.30),vec3(.68,.62,.48),p2.r)*(.35+cav*.8):vec3(.15,.035,.035)*(.6+p2.r*.6);
-      c*=mix(.32,1.,smoothstep(.05,.85,cav));if(part>2.5)c=vec3(.02,.014,.012);diffuseColor.rgb*=c;${o.tint ? `diffuseColor.rgb*=vec3(${o.tint});` : ''}${o.color || ''}`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=part>2.5?.08:part>.5?${o.dry ? '.85' : '.28'}:clamp(pl.b*.95+.05,.36,.9)-drip*.12;${o.rough || ''}`)
+      c*=mix(.32,1.,smoothstep(.05,.85,cav));if(part>2.5)c=vec3(.02,.014,.012);
+      #ifndef LITE
+      if(part<.5){ // 濡れてたれた水のあとと、よごれ、苔
+      float f=texture2D(pT,vR.xy*3.7+vR.z).r,fv=texture2D(pT,vR.zy*.9+vR.x*.4+.2).b,fd=texture2D(pT,vec2(vR.x*2.1+vR.z,vR.y*.30)).g;c=mix(vec3(dot(c,vec3(.33))),c,.75)*vec3(1.15,1.12,1.07)*(.80+.30*f);
+      c=mix(c,vec3(.15,.16,.11),smoothstep(.52,.80,fd*.8+.16*(1.-cav))*.34);c=mix(c,vec3(.12,.15,.05)*(.6+f),smoothstep(.50,.78,fv*.7+.35*smoothstep(-.35,-1.05,vR.y))*${o.dry ? '.3' : '.75'}*smoothstep(.1,-.8,vR.y));}
+      #endif
+      diffuseColor.rgb*=c;${o.tint ? `diffuseColor.rgb*=vec3(${o.tint});` : ''}${o.color || ''}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=part>2.5?.08:part>.5?${o.dry ? '.85' : '.28'}:clamp(pl.b*.95+.05,.36,.9)-drip*.12;
+#ifndef LITE
+if(part<.5){float wq=texture2D(pT,vR.xy*.55+vR.z*.3).g*.7+texture2D(pT,vR.zy*1.9).r*.3;roughnessFactor=mix(${o.dry ? '.66,.42' : '.52,.24'},smoothstep(.32,.62,wq));}
+#endif
+${o.rough || ''}`)
       .replace('#include <normal_fragment_maps>', o.lite || o.sleek ? '' : `if(part<.5){vec2 a=(texture2D(pN,vR.zy*.62).xy*2.-1.)*tw.x,b=(texture2D(pN,vR.xz*.62+.37).xy*2.-1.)*tw.y,d=(texture2D(pN,vR.xy*.62+.71).xy*2.-1.)*tw.z;
         vec2 a2=(texture2D(pN,vR.zy*2.3).xy*2.-1.)*tw.x,d2=(texture2D(pN,vR.xy*2.3+.71).xy*2.-1.)*tw.z;
-        vec3 o=vec3(b.x+d.x+d2.x*.45,a.y+d.y+(a2.y+d2.y)*.45,a.x+b.y+a2.x*.45);normal=normalize(normal+normalMatrix*o*.55${o.dry ? '/length(normalMatrix[0])' : ''});}`)
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(.45,1.,cav);reflectedLight.indirectSpecular*=cav*cav;reflectedLight.directDiffuse*=mix(.6,1.,cav);');
+        vec3 o=vec3(b.x+d.x+d2.x*.45,a.y+d.y+(a2.y+d2.y)*.45,a.x+b.y+a2.x*.45);normal=normalize(normal+normalMatrix*o*.30${o.dry ? '/length(normalMatrix[0])' : ''});}`)
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(.45,1.,cav);reflectedLight.indirectSpecular*=cav*cav;reflectedLight.directDiffuse*=mix(.6,1.,cav);')
+      // 濡れたつや: 木々のすき間の空が、肌にうつりこむ
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if !defined(LITE) && defined(USE_FOG)
+      if(part<.5){vec3 vd=normalize(vViewPosition),rr=inverseTransformDirection(reflect(-vd,normal),viewMatrix);float gap=texture2D(pT,vec2(atan(rr.x,rr.z+1e-4)*.9,rr.y*.10+.3)).r,sky=smoothstep(-.35,.75,rr.y)*(.35+.9*smoothstep(.45,.62,gap)),fr=.05+.30*pow(1.-saturate(dot(normal,vd)),3.5);
+      reflectedLight.directSpecular*=${o.dry ? '1.4' : '2.4'};reflectedLight.indirectSpecular+=(unp(fogFar)*3.4+.04)*sky*fr*(.35+.65*smoothstep(.40,.14,roughnessFactor))*${o.dry ? '.3' : '.45'};{vec3 fa=unp(fogFar);reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(min(fa.r,fa.b)),fa,.5)*.5;}}
+      #endif`);
   };
   return m;
 }

@@ -90,7 +90,7 @@ export class Hill {
     // 丘の上に長くいると、くすぐったくて起きる
     if (this.on(P)) { if (B.st !== 'yawn') this.itch += dt * (run ? 2 : P.speed > .4 ? 1 : .6) * (C ? .7 : 1); this.want = Math.max(this.want, clamp(this.itch / ITCH, 0, 1) * .8); if (this.itch > ITCH) this.judge(); } else this.itch = Math.max(0, this.itch - dt * .6);
     if (this.hit && this.state === 'calm') { const f = this.hit; this.state = 'bite'; this.st = 0; f.st = 'strike'; f.o.geometry = this.g2; /* 目の前に来るので、細かい形に替える */ this.p0 = f.o.position.clone(); f.q1 = f.o.quaternion.clone(); if (this.p0.y < -10) this.p0.copy(f.home); this.dx = (f.x - P.pos.x); this.dz = f.z - P.pos.z; const l = Math.hypot(this.dx, this.dz) || 1; this.dx /= l; this.dz /= l; game.hold(); if (!C) game.jolt(); }
-    { let q = 9, m = 9; for (const f of this.l) { const d = Math.hypot(f.x - P.pos.x, f.z - P.pos.z) - 1.4; if (d < m && ((f.x - P.pos.x) * P.fwd.x + (f.z - P.pos.z) * P.fwd.z) > .7 * d) { m = d; q = Math.max(1.5, d); } } this.focus = this.on(P) ? 6 : q; } return null;
+    { let q = clamp(Math.hypot(P.pos.x - this.c.x, P.pos.z - this.c.z) - 9, 6, 13), m = 9; for (const f of this.l) { const d = Math.hypot(f.x - P.pos.x, f.z - P.pos.z) - 1.4; if (d < m && ((f.x - P.pos.x) * P.fwd.x + (f.z - P.pos.z) * P.fwd.z) > .7 * d) { m = d; q = Math.max(1.5, d); } } this.focus = this.on(P) ? 6 : q; } return null;
   }
   get done() { return this.l.every((f) => f.st !== 'sleep' && !(f.st === 'yawn' && f.t < HOP * .6)); }
   // 全員が目を開けて、こちらを見る。一瞬の静けさ

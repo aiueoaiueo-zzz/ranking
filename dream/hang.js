@@ -7,7 +7,7 @@ import { snd } from './sound.js';
 export const RANGE = 11;
 export const SIZE = 1.75;
 const RS = 26, SEG = 64, V = (x, y, z) => new THREE.Vector3(x, y, z), NECK = V(0, -.86, -.27);
-let mSkin, mEye, gEye; export const MOUTH = V(0, -.6, .5), JAW = 1.45; /* 開いた口の中心（頭の座標） */ const pool = [];
+let mSkin, mNeck, mEye, gEye; export const MOUTH = V(0, -.6, .5), JAW = 1.45; /* 開いた口の中心（頭の座標） */ const pool = [];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 class Full { // 表情つきの高精細な頭（近くの数体だけが使う）
   constructor(scene) {
@@ -15,7 +15,7 @@ class Full { // 表情つきの高精細な頭（近くの数体だけが使う�
     this.eyes = A.eyes.map(([x, y, z, r]) => { const e = new THREE.Mesh(gEye, mEye); e.position.set(x, y, z - .004); e.scale.setScalar(r * .985); this.g.add(e); return e; }); scene.add(this.g); this.g.visible = false;
   }
 }
-export function setup(scene, n) { pool.length = 0; mSkin = skin(); { const p = A.head.attributes.position, f = A.head.attributes.info, j = A.head.morphAttributes.position[1], b = new THREE.Box3(), v = V(); for (let i = 0; i < p.count; i++) if (f.getY(i) > .5) b.expandByPoint(v.set(p.getX(i) + j.getX(i) * JAW, p.getY(i) + j.getY(i) * JAW, p.getZ(i) + j.getZ(i) * JAW)); b.getCenter(MOUTH); MOUTH.z = b.max.z - .04; } mEye = eyeMat(); gEye = new THREE.SphereGeometry(1, 48, 32); calmN = n; for (let i = 0; i < n + 2; i++) pool.push(new Full(scene)); }
+export function setup(scene, n) { pool.length = 0; mSkin = skin(); mNeck = skin({ key: 'vine', uniforms: { tO: { value: A.oak }, tM: { value: A.grass } }, fhead: 'uniform sampler2D tO,tM;', color: `{float bk=1.-smoothstep(.36,.60,vI.x);vec2 q=vec2(vR.x*1.6+vR.z,vR.y*.42);vec3 o=texture2D(tO,q).rgb*vec3(.62,.57,.50);float g=smoothstep(.46,.66,texture2D(pT,vR.xy*.5+vR.z).g);o=mix(o,vec3(.22,.27,.09)*(dot(texture2D(tM,q*2.).rgb,vec3(.33))*3.4+.1),g*.8);diffuseColor.rgb=mix(diffuseColor.rgb,o,bk);}` }); { const p = A.head.attributes.position, f = A.head.attributes.info, j = A.head.morphAttributes.position[1], b = new THREE.Box3(), v = V(); for (let i = 0; i < p.count; i++) if (f.getY(i) > .5) b.expandByPoint(v.set(p.getX(i) + j.getX(i) * JAW, p.getY(i) + j.getY(i) * JAW, p.getZ(i) + j.getZ(i) * JAW)); b.getCenter(MOUTH); MOUTH.z = b.max.z - .04; } mEye = eyeMat(); gEye = new THREE.SphereGeometry(1, 48, 32); calmN = n; for (let i = 0; i < n + 2; i++) pool.push(new Full(scene)); }
 let calmN = 3;
 export function assign(list) { const key = (h) => h.mob ? h.mob - 99 : h.state === 'still' ? h.dist : -1, s = list.filter((h) => !h.away).sort((a, b) => key(a) - key(b)), keep = s.slice(0, s[0]?.mob ? pool.length : calmN); for (const h of list) if (h.full && !keep.includes(h)) { h.full.g.visible = false; h.full.owner = null; h.full = null; } for (const h of keep) if (!h.full && (h.dist < 26 || h.mob)) { const f = pool.find((p) => !p.owner); if (f) { f.owner = h; h.full = f; f.g.visible = true; } } }
 
@@ -26,7 +26,7 @@ export class Sleeper {
     const g = this.ng = new THREE.BufferGeometry(), n = (RS + 1) * (SEG + 1), rest = new Float32Array(n * 3), rn = new Float32Array(n * 3), inf = new Uint8Array(n * 4), ix = [];
     for (let s = 0; s <= SEG; s++) for (let k = 0; k <= RS; k++) { const a = k / RS * Math.PI * 2, o = (s * (RS + 1) + k), t = s / SEG; rest.set([Math.cos(a) * .3 + i * 3.7, t * 9, Math.sin(a) * .3], o * 3); rn.set([Math.cos(a), 0, Math.sin(a)], o * 3); inf[o * 4] = 255 * (.28 + .4 * Math.max(0, (t - .75) * 4)); if (s < SEG && k < RS) ix.push(o, o + RS + 1, o + 1, o + 1, o + RS + 1, o + RS + 2); }
     this.np = new THREE.BufferAttribute(new Float32Array(n * 3), 3); this.nn = new THREE.BufferAttribute(new Float32Array(n * 3), 3); g.setAttribute('position', this.np); g.setAttribute('normal', this.nn); g.setAttribute('rest', new THREE.BufferAttribute(rest, 3)); g.setAttribute('restN', new THREE.BufferAttribute(rn, 3)); g.setAttribute('info', new THREE.BufferAttribute(inf, 4, true)); g.setIndex(ix);
-    this.neck = new THREE.Mesh(g, mSkin); this.neck.frustumCulled = false; scene.add(this.neck);
+    this.neck = new THREE.Mesh(g, mNeck); this.neck.frustumCulled = false; scene.add(this.neck);
     this.pos = this.home.clone(); this.q = new THREE.Quaternion(); this.w = { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }; this.eye = V(0, 0, 1); this.off = 0; this.reset();
   }
   reset() { this.state = 'still'; this.t = 0; this.pos.copy(this.home); this.q.setFromEuler(new THREE.Euler(-.1, this.yaw0, Math.PI + (this.i * 1.7 % 1 - .5) * .3, 'YXZ')); this.q0 = this.q.clone(); Object.assign(this.w, { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }); this.dirty = 2; this.isOpen = false; this.next = 3 + Math.random() * 22; this.roll = Math.random() * 10; this.stir = 0; this.poke = 0; this.heat = 0; this.grow = 1; this.mob = 0; }
@@ -84,7 +84,7 @@ export class Sleeper {
       const t = s / SEG, m = 1 - t; for (const a of ['x', 'y', 'z']) { p[a] = m * m * m * b[a] + 3 * m * m * t * c1[a] + 3 * m * t * t * c2[a] + t * t * t * end[a]; d[a] = 3 * m * m * (c1[a] - b[a]) + 6 * m * t * (c2[a] - c1[a]) + 3 * t * t * (end[a] - c2[a]); } d.normalize(); 
       n.lerp(X, t * .2).addScaledVector(d, -n.dot(d)).normalize(); bi.crossVectors(d, n);
       const tw = t * 9 + this.i, slope = -.25 * Math.max(0, t - .8), rad0 = (.13 + .1 * Math.exp(-t * 9) + .5 * Math.max(0, (t - .8) / .2) ** 2.2 * SIZE * .92) * (1 + .1 * Math.sin(t * 70 + this.i));
-      for (let k = 0; k <= RS; k++) { const a = k / RS * Math.PI * 2, c = Math.cos(a), q = Math.sin(a); Y.set(0, 0, 0).addScaledVector(n, c).addScaledVector(bi, q); const rad = rad0 * (1 + .22 * Math.sin(a * 3 + tw * 3) * (1 - .8 * Math.max(0, t - .8) * 5)); P[o] = p.x + Y.x * rad; P[o + 1] = p.y + Y.y * rad; P[o + 2] = p.z + Y.z * rad; Y.addScaledVector(d, -slope).normalize(); N[o] = Y.x; N[o + 1] = Y.y; N[o + 2] = Y.z; o += 3; }
+      for (let k = 0; k <= RS; k++) { const a = k / RS * Math.PI * 2, c = Math.cos(a), q = Math.sin(a); Y.set(0, 0, 0).addScaledVector(n, c).addScaledVector(bi, q); const ph = 2.5 * a + tw * 1.4, gv = 1 - .75 * Math.max(0, t - .8) * 5, sn = Math.sin(ph), rad = rad0 * (1 + (.46 * Math.abs(sn) - .24) * gv), sl = 1.0 * Math.cos(ph) * Math.sign(sn) * gv; /* 太い根が5本、ねじれてからみあう */ P[o] = p.x + Y.x * rad; P[o + 1] = p.y + Y.y * rad; P[o + 2] = p.z + Y.z * rad; Y.addScaledVector(n, q * sl).addScaledVector(bi, -c * sl).addScaledVector(d, -slope).normalize(); N[o] = Y.x; N[o + 1] = Y.y; N[o + 2] = Y.z; o += 3; }
     }
     this.np.needsUpdate = this.nn.needsUpdate = true;
   }
