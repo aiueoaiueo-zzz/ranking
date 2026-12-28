@@ -52,7 +52,7 @@ export function mossy(m, k, snow) {
       vM=(modelMatrix*w).xyz;vMN=mat3(modelMatrix)*q;}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vM,vMN;uniform sampler2D mT,mP;float mo;').replace('#include <color_fragment>', `#include <color_fragment>
       {vec3 n=normalize(vMN),a=abs(n);bool X=a.x>a.z;vec2 q=X?vM.zy:vM.xy;float b=texture2D(mP,q*.23).g*.75+texture2D(mP,q*1.1).r*.3;diffuseColor.rgb*=texture2D(normalMap,vNormalMapUv).b*1.12;
-      ${snow ? 'mo=smoothstep(.45,.75,n.y+b*.35);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.60,.68),mo);' : `mo=smoothstep(.40,.72,b+n.y*.55+${k.toFixed(2)}+.22*smoothstep(2.2,.0,vM.y));diffuseColor.rgb=mix(diffuseColor.rgb*.82,vec3(.30,.36,.12)*(dot(texture2D(mT,q*1.7).rgb,vec3(.33))*3.6+.10),mo*.9);`}}`)
+      ${snow ? 'mo=smoothstep(.45,.75,n.y+b*.35);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.60,.68),mo);' : `mo=smoothstep(.40,.72,b+n.y*.55+${k.toFixed(2)}+.14*smoothstep(2.2,.0,vM.y));diffuseColor.rgb=mix(diffuseColor.rgb*.82,vec3(.30,.36,.12)*(dot(texture2D(mT,q*1.7).rgb,vec3(.33))*3.6+.10),mo*.9);`}}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.97,mo);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,mo*.55));'); }; return m;
 }
 // 石膏の肌。変形前の座標で三方向から貼るので、表情が動いてもひびが滑らない

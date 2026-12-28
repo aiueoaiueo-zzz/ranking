@@ -12,7 +12,7 @@ const LIP = [0, -.66, .73];
 // 向き: 顔の正面が n、あごが c を向く
 const aim = (n, c) => { const y = c.clone().negate().addScaledVector(n, n.dot(c)).normalize(), x = V(0, 0, 0).crossVectors(y, n); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, n)); };
 class Face { // 1人ぶん。jaw: あくび、eye: 目の開き
-  constructor(scene, geo, mat, k, eyes, eg, em) { this.k = k; this.o = new THREE.Mesh(geo, mat); this.o.morphTargetInfluences = [0, 0]; this.o.scale.setScalar(k); this.o.frustumCulled = false; this.e = eyes.map(([x, y, z, r]) => { const m = new THREE.Mesh(eg, em); m.position.set(x, y, z - .006); m.scale.setScalar(r * .97); this.o.add(m); return m; }); scene.add(this.o); this.home = V(0, 0, 0); this.q0 = new THREE.Quaternion(); this.clear(); }
+  constructor(scene, geo, mat, k, eyes, eg, em) { this.k = k; this.o = new THREE.Mesh(geo, mat); this.o.morphTargetInfluences = [0, 0]; this.o.scale.setScalar(k); this.o.frustumCulled = false; this.e = eyes.map(([x, y, z, r]) => { const m = new THREE.Mesh(eg, em); m.position.set(x, y, z + .001); m.scale.setScalar(r * .995); this.o.add(m); return m; }); scene.add(this.o); this.home = V(0, 0, 0); this.q0 = new THREE.Quaternion(); this.clear(); }
   clear() { this.st = 'sleep'; this.t = 0; this.jaw = this.eye = this.al = this.still = this.heat = this.lift = 0; this.up = 0; this.qu = null; }
   lie(x, y, z, yaw, n = UP) { this.x = x; this.z = z; this.yaw = yaw; this.home.set(x, y, z); this.n = n; this.q0.copy(aim(n, V(Math.sin(yaw), 0, Math.cos(yaw)))); }
   pose(t, look) {

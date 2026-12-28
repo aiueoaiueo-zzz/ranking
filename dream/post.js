@@ -9,7 +9,7 @@ export class Post {
     const u = this.u = { t: { value: this.a.texture }, dz: { value: this.a.depthTexture }, bl: { value: this.b.texture }, time: { value: 0 }, focus: { value: 7 }, dread: { value: 0 }, sun: { value: 0 }, black: { value: 0 }, near: { value: .1 }, far: { value: 220 }, res: { value: new THREE.Vector2() }, asp: { value: 1 }, P: { value: new THREE.Matrix4() } };
     const common = `varying vec2 v;uniform sampler2D t,dz,bl;uniform float time,focus,dread,sun,black,near,far,asp;uniform vec2 res;
       float Z(vec2 u){float d=texture2D(dz,u).x*2.-1.;return 2.*near*far/(far+near-d*(far-near));}
-      float C(float z){return clamp(abs(1./focus-1./z)*focus*(z<focus?.62:.42)-.06,0.,1.)*mix(1.,z<focus?1.15:.30,smoothstep(6.,14.,focus))*mix(1.,.18,step(1.3,focus)*(1.-smoothstep(.8,1.,z)));}
+      float C(float z){return clamp(abs(1./focus-1./z)*focus*(z<focus?.62:.42)-.06,0.,1.)*(z<focus?mix(.6,0.,smoothstep(1.3,3.,focus)):mix(.8,.16,smoothstep(2.,6.,focus)))*mix(1.,smoothstep(.75,1.,z),step(1.1,focus));} /* 探索中は手前をぼかさない。手に持った物はいつもくっきり */
       float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}`;
     const M = (f) => new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: common + f });
     this.m1 = M(`void main(){float z=Z(v),c=C(z);vec3 s=min(texture2D(t,v).rgb,6.);float w=1.,mc=c,fw=0.,fc=0.;vec3 F=vec3(0.);float a=fract(52.98292*fract(dot(floor(v*res*.5),vec2(.06711056,.00583715))))*6.283;const int N=${low ? 16 : 32};
