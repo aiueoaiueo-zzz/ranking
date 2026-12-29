@@ -43,8 +43,8 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 #endif`;
 
 // 木の皮: 焼きこんだ凹凸(bark)と、上の面や根元の苔。雪のステージでは、苔のかわりに雪がのる
-export function mossy(m, k, snow) {
-  m.normalMap = A.bark; m.normalScale.set(1.15, 1.15); m.customProgramCacheKey = () => 'moss' + k + !!snow; m.onBeforeCompile = (s) => { s.uniforms.mT = { value: A.grass }; s.uniforms.mP = { value: A.plaster };
+export function mossy(m, k, snow, dim = 1) {
+  m.normalMap = A.bark; m.normalScale.set(1.15, 1.15); m.customProgramCacheKey = () => 'moss' + k + !!snow + dim; m.onBeforeCompile = (s) => { s.uniforms.mT = { value: A.grass }; s.uniforms.mP = { value: A.plaster };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vM,vMN;').replace('#include <project_vertex>', `#include <project_vertex>
       {vec4 w=vec4(transformed,1.);vec3 q=objectNormal;
       #ifdef USE_INSTANCING
@@ -53,7 +53,7 @@ export function mossy(m, k, snow) {
       vM=(modelMatrix*w).xyz;vMN=mat3(modelMatrix)*q;}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vM,vMN;uniform sampler2D mT,mP;float mo;').replace('#include <color_fragment>', `#include <color_fragment>
       {vec3 n=normalize(vMN),a=abs(n);bool X=a.x>a.z;vec2 q=X?vM.zy:vM.xy;float b=texture2D(mP,q*.23).g*.75+texture2D(mP,q*1.1).r*.3;diffuseColor.rgb*=texture2D(normalMap,vNormalMapUv).b*1.12;
-      ${snow ? 'mo=smoothstep(.45,.75,n.y+b*.35);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.60,.68),mo);' : `mo=smoothstep(.40,.72,b+n.y*.55+${k.toFixed(2)}+.14*smoothstep(2.2,.0,vM.y));diffuseColor.rgb=mix(diffuseColor.rgb*.82,vec3(.30,.36,.12)*(dot(texture2D(mT,q*1.7).rgb,vec3(.33))*3.6+.10),mo*.9);`}}`)
+      ${snow ? 'mo=smoothstep(.45,.75,n.y+b*.35);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.60,.68),mo);' : `mo=smoothstep(.40,.72,b+n.y*.55+${k.toFixed(2)}+.14*smoothstep(2.2,.0,vM.y));diffuseColor.rgb=mix(diffuseColor.rgb*.82,vec3(${(.30 * dim).toFixed(3)},${(.36 * dim).toFixed(3)},${(.12 * (dim + 1) / 2).toFixed(3)})*(dot(texture2D(mT,q*1.7).rgb,vec3(.33))*3.6+.10),mo*.9);`}}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.97,mo);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,mo*.55));'); }; return m;
 }
 // 石膏の肌。変形前の座標で三方向から貼るので、表情が動いてもひびが滑らない
@@ -74,7 +74,7 @@ export function skin(o = {}) {
       vec3 rn=normalize(vRN);tw=pow(abs(rn),vec3(5.));tw/=tw.x+tw.y+tw.z;pl=tri(pT,.62);vec3 p2=tri(pT,2.3);cav=vI.x;part=floor(vI.z*3.1875+.5);
       float lum=pl.r*.75+p2.r*.35;vec3 c=mix(vec3(.40,.375,.385),vec3(.66,.605,.62),smoothstep(.5,1.,lum));
       float dirt=smoothstep(.42,.95,pl.g*.8+(1.-cav)*.95);c=mix(c,vec3(.20,.205,.165),dirt*.62);
-      float drip=smoothstep(.5,.8,texture2D(pT,vec2((vR.x+vR.z*.6)*1.7,vR.y*.16)).g+(.5-cav)*.3);c*=1.-drip*.3;
+      float drip=smoothstep(.5,.8,texture2D(pT,vec2((vR.x+vR.z*.6)*1.7,vR.y*.16)).g+(.5-cav)*.3);c*=1.-drip*${o.flesh ? '.10' : '.3'};
       c=mix(c,vec3(.20,.24,.13),smoothstep(.55,1.,rn.y*.7+pl.g*.5)*smoothstep(.75,1.15,vR.y)*.3);
       c=mix(c,c*vec3(1.05,.56,.55),vI.y*.95);
       if(part>.5)c=part>1.5?mix(vec3(.50,.43,.30),vec3(.68,.62,.48),p2.r)*(.35+cav*.8):vec3(.15,.035,.035)*(.6+p2.r*.6);
@@ -82,7 +82,7 @@ export function skin(o = {}) {
       #ifndef LITE
       if(part<.5){ // 濡れてたれた水のあとと、よごれ、苔
       float f=texture2D(pT,vR.xy*3.7+vR.z).r,fv=texture2D(pT,vR.zy*.9+vR.x*.4+.2).b,fd=texture2D(pT,vec2(vR.x*2.1+vR.z,vR.y*.30)).g;c=mix(vec3(dot(c,vec3(.33))),c,.75)*vec3(1.15,1.12,1.07)*(.80+.30*f);
-      c=mix(c,vec3(.15,.16,.11),smoothstep(.52,.80,fd*.8+.16*(1.-cav))*.34);c=mix(c,vec3(.12,.15,.05)*(.6+f),smoothstep(.50,.78,fv*.7+.35*smoothstep(-.35,-1.05,vR.y))*${o.dry ? '.3' : '.75'}*smoothstep(.1,-.8,vR.y));}
+      c=mix(c,vec3(.15,.16,.11),smoothstep(.52,.80,fd*.8+.16*(1.-cav))*${o.flesh ? '.16' : '.34'});c=mix(c,vec3(.12,.15,.05)*(.6+f),smoothstep(.50,.78,fv*.7+.35*smoothstep(-.35,-1.05,vR.y))*${o.dry ? '.3' : '.75'}*smoothstep(.1,-.8,vR.y));}
       #endif
       diffuseColor.rgb*=c;${o.tint ? `diffuseColor.rgb*=vec3(${o.tint});` : ''}${o.color || ''}`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=part>2.5?.08:part>.5?${o.dry ? '.85' : '.28'}:clamp(pl.b*.95+.05,.36,.9)-drip*.12;
