@@ -18,7 +18,7 @@ export class Mouth {
     // 明かりは常にシーンに置く。数が変わると、全部の描画プログラムが作り直されて固まるため
     this.dim = new THREE.PointLight(0xc8b0a8, 0, 6, 1.4); this.dim.position.set(0, Y0 + .15, .8); this.fl = new THREE.PointLight(0xff9d4c, 0, 9, 1.3); this.fl.position.set(-.22, Y0 - .05, -.45); scene.add(this.dim, this.fl);
   }
-  enter(cam) { this.t = 0; this.lit = 0; this.g.visible = true; for (const o of this.scene.children) if (o !== this.g && o !== cam && !o.isLight && o.visible) { o.visible = false; this.hidden.push(o); } } // 森は描かない
+  enter(cam) { this.fl.position.set(-.22, Y0 - .05, -.45); this.t = 0; this.lit = 0; this.g.visible = true; for (const o of this.scene.children) if (o !== this.g && o !== cam && !o.isLight && o.visible) { o.visible = false; this.hidden.push(o); } } // 森は描かない
   leave() { this.g.visible = false; this.dim.intensity = this.fl.intensity = 0; for (const o of this.hidden) o.visible = true; this.hidden = []; }
   update(dt, lit, sp = 0) { this.t += dt; if (lit) this.lit += dt; const t = this.t, sh = Math.min(1, t / .55), e = sh * sh * (3 - 2 * sh), pain = lit ? Math.min(1, this.lit * 3) : Math.min(1, sp); // sp: 火花。のどが火をいやがって縮む
     this.u.mt.value += dt * (1 + pain * 3); const gap = .17 * (1 - e) + pain * (.12 + .03 * Math.sin(t * 38)); this.teeth[0].position.y = gap; this.teeth[1].position.y = -gap; this.uv.rotation.x = .05 * Math.sin(t * 1.3); this.dim.intensity = 2.4 * (1 - e * .35) * Math.max(.18, 1 - t * .3); this.fl.intensity = lit ? (3.4 + .8 * Math.sin(t * 31) + .5 * Math.sin(t * 53)) * Math.min(1, this.lit * 8) : 3.2 * Math.min(1, sp) ** 2; }

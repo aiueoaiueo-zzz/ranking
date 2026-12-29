@@ -36,7 +36,9 @@ export function height(x, z) {
   if (STAGE.k >= 0) return h; return h + ss(EDGE - 8, EDGE + 32, r + wob(x, z) * .5) * 22;
 }
 export const WATER = -.16;
-// 忘れ物のまわりは、土がむき出し
+// 森の奥: 根の囲い（家のある広場 c と、いちばん奥 d）、入口、二つをつなぐ倒木の空洞
+export const SITE = { c: { x: 0, z: -127, r: 10.5 }, d: { x: 27, z: -133, r: 8.5 }, gate: { x: 0, z: -116.5 } };
+{ const { c, d } = SITE, dx = d.x - c.x, dz = d.z - c.z, l = Math.hypot(dx, dz); SITE.log = { x: c.x + dx / l * (c.r - .9), z: c.z + dz / l * (c.r - .9), ux: dx / l, uz: dz / l, l: l - c.r - d.r + 1.8 }; }
 const BARE = [];
 // 道: 広場から各土地へ、そして隣どうしの土地へ
 const segs = []; { const way = (a, b, s, end = 1) => { let p = null; for (let i = 0; i <= 18; i++) { const t = i / 18 * end, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), o = Math.sin(t * Math.PI) * (Math.sin(t * 7 + s) * 5 + Math.sin(t * 3 + s * 2) * 6), q = [a[0] + dx * t - dz / l * o, a[1] + dz * t + dx / l * o]; if (p) segs.push([...p, ...q]); p = q; } }; FIELDS.forEach((f, i) => { way([0, 0], f.at, i * 1.7); way(f.at, FIELDS[(i + 1) % 5].at, i * 2.3 + 1); }); }
@@ -52,7 +54,7 @@ export const solidAt = (x, z, y = 0) => (hash.get(hk(wr(x), wr(z))) || []).some(
 export const clearAt = (x, z, r) => !(STAGE.k === 3 && pondD(x, z) < POND.r + 2 + r) && !(hash.get(hk(x, z)) || []).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
 
 // 幹・枝・葉を1本にまとめる
-class Tree {
+export class Tree {
   constructor() { this.w = [[], [], [], []]; this.l = [[], [], [], []]; }
   add(b, g) { const o = b[0].length / 3; b[0].push(...g.attributes.position.array); b[1].push(...g.attributes.normal.array); b[2].push(...g.attributes.uv.array); for (const i of g.index.array) b[3].push(i + o); }
   limb(pts, r0, r1, seg, rs, root = 0) { const cv = new THREE.CatmullRomCurve3(pts), g = new THREE.TubeGeometry(cv, seg, 1, rs, false), p = g.attributes.position, u = g.attributes.uv, L = cv.getLength(), v = new THREE.Vector3(); for (let s = 0; s <= seg; s++) { const t = s / seg, q = cv.getPointAt(t), y = t * L; for (let k = 0; k <= rs; k++) { const i = s * (rs + 1) + k, a = k / rs * 6.2832, f = (r0 + (r1 - r0) * t) * (1 + root * Math.exp(-y * 1.5) * (.75 + .5 * Math.sin(a * 5 + 1)) + .05 * Math.sin(a * 3 + y * .7)); v.fromBufferAttribute(p, i).sub(q).multiplyScalar(f).add(q); p.setXYZ(i, v.x, v.y, v.z); u.setXY(i, k / rs * (r0 > .3 ? 2 : 1), y / 2.6); } } g.computeVertexNormals(); this.add(this.w, g); return cv; }
@@ -105,6 +107,7 @@ export class Land {
     for (let i = 0; forest && i < 16000 && HEADS.length < 20; i++) { const x = fx + (hr() - .5) * 90, z = fz + (hr() - .5) * 90, d = pathDist(x, z); if (weight(0, x, z) < .6 || d < 1.9 || d > 4.6 || HEADS.some((o) => Math.hypot(o.x - x, o.z - z) < 7.5)) continue; let b = null; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, tx = x + Math.cos(a) * 3.4, tz = z + Math.sin(a) * 3.4, q = pathDist(tx, tz); if (!b || q > b.q) b = { q, tx, tz }; } if (b.q < 3.6 || Math.hypot(b.tx - fx - 1.6, b.tz - fz + 2) < 3 || !clearAt(b.tx, b.tz, 2)) continue; HEADS.push({ x, z, tx: b.tx, tz: b.tz }); block(b.tx, b.tz, .7); }
     for (const o of HEADS) block(o.x, o.z, 1.3, true); // 実の真下には木を生やさない
     for (let i = 0; i < 9000 && STUMPS.length < 11; i++) { const x = fx + (hr() - .5) * 86, z = fz + (hr() - .5) * 86, d = pathDist(x, z); if (d < 1.9 || d > 5 || Math.hypot(x - fx, z - fz) > STAGE.r - 5 || STAGE.k === 4 && Math.hypot(x - fx, z - fz) < 24 || STUMPS.some((o) => Math.hypot(o.x - x, o.z - z) < 11) || !clearAt(x, z, 1.4)) continue; const s = .8 + hr() * .35; STUMPS.push({ x, z, s, y: height(x, z) + .58 * s }); block(x, z, .46 * s); BARE.push([x, z]); }
+    if (forest) { const { c, d, log } = SITE, keep = (x, z, R) => { for (let u = -R; u <= R; u += 3.5) for (let v = -R; v <= R; v += 3.5) if (Math.hypot(u, v) <= R) block(x + u, z + v, 3, true); }; keep(c.x, c.z, 10.5); keep(d.x, d.z, 8.5); for (let t = 0; t <= log.l; t += 2) block(log.x + log.ux * t, log.z + log.uz * t, 2.4, true); for (const z of [-110.5, -112.5, -114.5]) block(0, z, 1.7, true); BARE.push([0, -110], [0, -112], [0, -114], [0, -116], [0, -118], [c.x, c.z + 4], [c.x, c.z + 2]); } // 奥の広場には、ほかの木を生やさない
   }
   maps() { // 地形の情報をテクスチャにし、草のシェーダーから読む
     const a = new Float32Array(MN * MN * 4), b = new Float32Array(MN * MN * 4), H = THREE.DataUtils.toHalfFloat, ha = new Uint16Array(a.length), hb = new Uint16Array(a.length); this.raw = [a, b];
@@ -175,6 +178,7 @@ export class Land {
       for (let i = 0; i < 16; i++) T.leaf(cv.getPointAt(.68 + .32 * hr2()), 1.1 + hr2() * .7, hr2); for (let k = 0; k < 8; k++) { const a = k * 2.4 + hr2(), h = y + 5.2 + k * 1.5, l = 2.2 + hr2() * 2.4, c = Math.cos(a), s = Math.sin(a); if (k < 3 && c * dx + s * dz > .2) continue; const b = T.limb([P3(o.tx, h, o.tz), P3(o.tx + c * l * .5, h + .7, o.tz + s * l * .5), P3(o.tx + c * l, h + .9, o.tz + s * l)], .15, .03, 6, 6); for (let i = 0; i < 9; i++) T.leaf(b.getPointAt(.35 + .65 * hr2()), 1.4 + hr2() * .8, hr2); } }
     const cap = [], capI = []; for (const o of STUMPS) { const y = height(o.x, o.z), k = o.s; T.limb([P3(o.x, y - .3, o.z), P3(o.x, y + .1, o.z), P3(o.x, o.y, o.z)], .42 * k, .37 * k, 6, 30, .55); const w = T.w[0], c = cap.length / 3; cap.push(o.x, o.y + .004, o.z); for (let i = 0; i <= 30; i++) { const j = w.length - (31 - i) * 3; cap.push(o.x + (w[j] - o.x) * 1.025, o.y + .003, o.z + (w[j + 2] - o.z) * 1.025); if (i < 30) capI.push(c, c + i + 2, c + i + 1); } }
     { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cap, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(cap.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(capI); const m = new THREE.Mesh(g, tri(A.oak, A.oak_n, .9, { vc: false, bump: .3, dirt: .35, side: D })); m.material.color.set(0xb79a6c); m.frustumCulled = false; this.scene.add(m); this.copies(m); }
+    this.ob = ob; this.al = al;
     if (HEADS.length) { // 枝からたれる苔と、地面に落ちた枝
       const b = new Build(), q = rng(17), w = new Build(); for (const o of HEADS) { const gy = height(o.x, o.z) + BOUGH, dx = (o.x - o.tx) / 3.4, dz = (o.z - o.tz) / 3.4; for (let i = 0; i < (low ? 9 : 18); i++) { const d = .9 + q() * 5.2, y = d < 3.4 ? gy - .75 * (1 - (d - 1.1) / 2.3) ** 1.4 || gy - .7 : gy + (d - 3.4) * .28, x = o.tx + dx * d, z = o.tz + dz * d; b.straw(low ? 13 : 20, () => P3(x + (q() - .5) * .25, y - .05, z + (q() - .5) * .25), () => P3((q() - .5) * .25, -1, (q() - .5) * .25), .45 + q() * .9, 0x7d8a66, .25, low ? .010 : .007, q); } }
       const m = new THREE.Mesh(b.done(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: D })); m.frustumCulled = false; m.userData.thin = true; this.scene.add(m);
