@@ -15,15 +15,14 @@ const EYES = V(0, -.02, .5);
 // 向き: 顔の正面が n、あごが c を向く
 const aim = (n, c) => { const y = c.clone().negate().addScaledVector(n, n.dot(c)).normalize(), x = V(0, 0, 0).crossVectors(y, n); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, n)); };
 class Face { // 1人ぶん。eye: 目の開き、jaw: 口の開き
-  constructor(scene, geo, mat, k, eyes, eg, em) { this.k = k; this.o = new THREE.Mesh(geo, mat); this.o.morphTargetInfluences = [0, 0]; this.o.scale.setScalar(k); this.o.frustumCulled = false; this.e = eyes.map(([x, y, z, r]) => { const m = new THREE.Mesh(eg, em); m.position.set(x, y, z + .001); m.scale.setScalar(r * .995); this.o.add(m); return m; }); scene.add(this.o); this.home = V(0, 0, 0); this.q0 = new THREE.Quaternion(); this.clear(); }
+  constructor(scene, geo, mat, k, eyes, eg, em) { this.k = k; this.o = new THREE.Mesh(geo, mat); this.o.morphTargetInfluences = [0, 0]; this.o.scale.setScalar(k); this.o.frustumCulled = false; this.e = eyes.map(([x, y, z, r]) => { const m = new THREE.Mesh(eg, em); m.position.set(x, y, z + .001); m.scale.setScalar(r * .965); this.o.add(m); return m; }); scene.add(this.o); this.home = V(0, 0, 0); this.q0 = new THREE.Quaternion(); this.clear(); }
   clear() { this.st = 'sleep'; this.t = this.eye = this.jaw = this.heat = 0; this.o.position.copy(this.home); this.o.quaternion.copy(this.q0); }
   lie(x, y, z, yaw, g) { this.x = x; this.z = z; this.yaw = yaw; this.home.set(x, y, z); const c = V(Math.sin(yaw), 0, Math.cos(yaw)); if (g) { this.home.addScaledVector(g, LIFT * this.k); c.addScaledVector(g, -c.dot(g)).normalize(); this.n = g.clone().multiplyScalar(Math.cos(TILT)).addScaledVector(c, Math.sin(TILT)); } else this.n = UP; this.q0.copy(aim(this.n, c)); this.o.position.copy(this.home); this.o.quaternion.copy(this.q0); this.o.updateMatrixWorld(); }
   // まぶたの前の1点（世界の座標）。d は、目からの離れ
   before(d) { return this.o.localToWorld(EYES.clone()).addScaledVector(this.n, d); }
-  // 目が開いているときは、穴の空いた目玉がこちらを向く
+  // 目玉は真っ黒で、まぶたの奥にいつもある
   pose(t, look) {
     const o = this.o; o.morphTargetInfluences[0] = this.jaw; o.morphTargetInfluences[1] = this.eye;
-    const inv = this.o.quaternion.clone().invert(), v = V(0, 0, 0); for (const e of this.e) { e.visible = this.eye > .02; if (!e.visible || !look) continue; e.getWorldPosition(v); v.subVectors(look, v).normalize().applyQuaternion(inv); const m = v.y < -.3 * Math.abs(v.x) ? .30 : .62, /* まぶたに黒目が隠れない所まで */ b = v.angleTo(Z); if (b > m) { const w = V(v.x, v.y, 0).normalize(); v.set(w.x * Math.sin(m), w.y * Math.sin(m), Math.cos(m)); } e.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(Z, v), this.eye > .3 ? .3 : 1); }
   }
 }
 // 肌: ほかのステージの顔と同じ、素の肌。眉、まつげ、髪、くちびるの色などの飾りは、いっさいつけない（話が通じそうに見えてしまう）

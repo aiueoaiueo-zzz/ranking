@@ -60,7 +60,7 @@ def put(k, a, t):
     acc[k] = [len(blob), int(a.size), a.dtype.name]; blob.extend(a.tobytes())
 SC, O = 1 / 11.07, np.array([0, 3.6, 3.2]); LIP = [i for i in json.load(open(f'{src}/vertex_indices.json'))['idx_to_landmark_verts'][48:68]]
 PART = np.zeros(len(V)); PART[11248:17039] = 80; PART[13294:14062] = 0; PART[17039:21451] = 160  # 口の中、歯
-def face(name, warp, expr, tris, cut, moves=None, wr=None, fine=0, teeth=0, mouth=True):
+def face(name, warp, expr, tris, cut, moves=None, wr=None, fine=0, teeth=0, mouth=True, apart=None):  # apart: 形を軽くするとき、この動きで開いておく（閉じた上下のまぶたが、つながらないように）
     keep = np.zeros(len(V), bool); keep[:11248] = True; keep[11248:13294] = mouth; keep[14062:21451] = teeth > 0
     P0 = warp(V + expr); moves = moves or {}; J0 = np.hstack([np.zeros((len(V), 0))] + [warp(V + expr + m) - P0 for m in moves.values()]); part = PART.copy(); lipP = P0[LIP]
     for a, b in ((21451, 23021), (23021, 24591)): e = (P0[a:b] - O) * SC; mn, mx = e.min(0), e.max(0); eyes.setdefault(name, []).append([*((mn + mx) / 2).tolist(), float((mx - mn).mean() / 2)])
@@ -72,7 +72,8 @@ def face(name, warp, expr, tris, cut, moves=None, wr=None, fine=0, teeth=0, mout
                 c = D[f][:, :, :3].mean(1); sel = np.where((c[:, 2] > 4) & (D[f][:, :, -1].max(1) == 0))[0]; D, f = sub(D, f, sel)
             if wr: n = normals(D[:, :3], f); D[:, :3] += n * (wr(D[:, :3]) * (D[:, -1] == 0))[:, None]
         Q = (D[:, :3] - O) * SC; N = normals(Q, f); A = ao(Q, f, N) if g == 0 else np.full(len(Q), .85); lip = np.clip(1 - cKDTree((lipP - O) * SC).query(Q)[0] / .05, 0, 1)
-        v, t = fs.simplify(Q.astype(np.float32), f.astype(np.int32), max(0, 1 - nt / len(f)), agg=3); j = cKDTree(Q).query(v)[1]
+        S = D[:, 3 + 3 * list(moves).index(apart):][:, :3] * SC * .7 if apart else 0 * Q
+        v, t = fs.simplify((Q + S).astype(np.float32), f.astype(np.int32), max(0, 1 - nt / len(f)), agg=3); j = cKDTree(Q + S).query(v)[1]; v = v - S[j]
         oP.append(v); oN.append(N[j]); oI.append(t + base); base += len(v); oF.append(np.stack([A[j] * 255, lip[j] * 255, np.round(D[j, -1] / 80) * 80, j * 0], 1)); oJ.append(D[j, 3:-1] * SC)
     v, t = np.vstack(oP), np.vstack(oI); print(name, len(v), len(t), 'bbox', v.min(0).round(2), v.max(0).round(2), 'eyes', np.round(eyes[name], 2).tolist(), 'lip', ((lipP.mean(0) - O) * SC).round(2))
     put(name + 'P', np.round(v * 8000), 'i2'); put(name + 'N', np.round(np.vstack(oN) * 127), 'i1'); put(name + 'I', t, 'u2'); put(name + 'F', np.vstack(oF), 'u1')

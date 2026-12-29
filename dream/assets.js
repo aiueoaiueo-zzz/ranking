@@ -113,18 +113,8 @@ export function eyeMat() {
   };
   return m;
 }
-// 石の目玉。黒目はなく、まんなかに小さな穴が一つ掘ってあるだけ。つやもない
-export function stoneEye() {
-  const m = new THREE.MeshStandardMaterial({ roughness: .92, envMapIntensity: .5 });
-  m.onBeforeCompile = (s) => {
-    s.uniforms.pT = { value: A.plaster }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D pT;varying vec3 vE;').replace('#include <map_fragment>', `
-      vec3 e=normalize(vE);float a=atan(e.y,e.x),r=length(e.xy)*(1.+.10*sin(a*3.+1.)+.06*sin(a*7.))+(e.z<0.?2.:0.);vec3 p=texture2D(pT,e.xy*.55+.31).rgb,q=texture2D(pT,e.xy*1.9).rgb;
-      vec3 c=mix(vec3(.30,.28,.26),vec3(.56,.53,.50),smoothstep(.45,1.,p.r*.7+q.r*.4));c=mix(c,vec3(.13,.12,.09),smoothstep(.5,.9,p.g)*.6);c*=1.-.5*smoothstep(.35,.95,r);
-      c*=mix(.35,1.,smoothstep(.10,.20,r));diffuseColor.rgb=mix(vec3(.001),c,smoothstep(.085,.115,r));`);
-  }; m.customProgramCacheKey = () => 'stoneEye';
-  return m;
-}
+// 真っ黒な目玉。黒目も、つやも、光もない
+export function stoneEye() { return new THREE.MeshBasicMaterial({ color: 0, fog: false }); }
 
 // 三方向から貼る汎用材質（布・麻袋・木・金属）。頂点カラーで塗り分ける
 export function tri(map, nmap, k, { rough = .9, metal = 0, side = THREE.FrontSide, bump = .7, vc = true, dirt = .5, vs = '', head = '', soft = 0 } = {}) {
