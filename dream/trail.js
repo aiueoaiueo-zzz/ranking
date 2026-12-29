@@ -63,6 +63,7 @@ export class Trail {
     this.n = TAKE[this.cp]; const c = this.cp, W = this.things; this.woken.length = Math.min(this.woken.length, this.n * 2); for (const h of this.heads) h.awake = this.woken.includes(h); for (const h of this.heads) if (h.cast) { h.home.copy(h.far); h.reset(); }
     this.lad = -1; this.up = false; this.push = c ? 1 : 0; this.heat = 0; this.tw = 0; this.next = 2.4; this.pull = c ? 1 : 0; this.fall = c ? 1 : 0; this.lamp = 0; this.siege = 0; this.sealed = c > 1 ? 99 : -1; this.board.forEach((b, i) => { b.s = c > 1 && i < 2 ? 1 : 0; }); this.reach = 0; this.gulp = 0; this.wind = false; this.gloom = 0; this.lid = 0; this.rise = 0; this.last = -1; this.lean.set(0, 0, 0); this.dark = 0; this.snore = 0; this.bump = 0; this.t = 0; this.seen = false;
     for (const o of W.l) if (o.kind === 'lighter') { o.g.removeFromParent(); o.st = 'none'; } const l = this.light = W.l.find((o) => o.kind === 'lighter'); W.lit = false;
+    for (const o of W.l) if (o !== l && o.st === 'lie' && Math.hypot(o.p.x - this.spot.x, o.p.z - this.spot.z) < 1.5) { o.g.removeFromParent(); o.st = 'none'; } // ライターの切り株には、ほかの物を置かない
     if (!c) W.put(l, this.spot.x, this.spot.y + .005, this.spot.z); else if (c === 2) this.stash(); else { W.lighter = null; W.take(l); }
     this.gate.pose = { blink: 1, look: false }; this.maw.pose = { blink: 1, jaw: 0, look: false }; this.big.pose = { blink: 1, jaw: 0, look: false }; this.show(0, 0);
   }
