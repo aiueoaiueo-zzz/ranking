@@ -102,15 +102,16 @@ ${o.rough || ''}`)
   };
   return m;
 }
-export function eyeMat() {
+// ir: 黒目の大きさ、pu: 瞳孔の大きさ、pale: 黒目の色のうすさ
+export function eyeMat(ir = .56, pu = .29, pale = 0) {
   const m = new THREE.MeshStandardMaterial({ roughness: .1, envMapIntensity: 1.5 });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <map_fragment>', `
       vec3 e=normalize(vE);float r=length(e.xy)+(e.z<0.?2.:0.),a=atan(e.y,e.x);float st=.5+.5*sin(a*47.+sin(a*13.)*3.);
       vec3 w=mix(vec3(.60,.55,.49),vec3(.32,.20,.17),smoothstep(.55,1.,r));w=mix(w,vec3(.36,.07,.05),smoothstep(.93,1.,sin(a*9.+r*14.+sin(r*23.)))*smoothstep(.6,.95,r)*.6);
-      vec3 i=mix(vec3(.10,.065,.04),vec3(.028,.02,.016),smoothstep(.3,.56,r))*(.6+.8*st);i=mix(vec3(.002),i,smoothstep(.27,.31,r));diffuseColor.rgb=mix(i,w,smoothstep(.54,.62,r));`);
-  };
+      vec3 i=mix(vec3(.10,.065,.04),vec3(.028,.02,.016),smoothstep(.3,.56,r))*(.6+.8*st);${pale ? `i=mix(vec3(.105,.098,.088),vec3(.022,.020,.018),smoothstep(${(ir * .55).toFixed(3)},${ir.toFixed(3)},r))*(.7+.5*st);` : ''}i=mix(vec3(.002),i,smoothstep(${(pu - .02).toFixed(3)},${(pu + .02).toFixed(3)},r));diffuseColor.rgb=mix(i,w,smoothstep(${(ir - .02).toFixed(3)},${(ir + .06 * ir / .56).toFixed(3)},r));`);
+  }; m.customProgramCacheKey = () => `eye${ir}${pu}${pale}`;
   return m;
 }
 

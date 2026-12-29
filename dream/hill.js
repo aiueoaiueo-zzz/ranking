@@ -9,7 +9,7 @@ import { snd } from './sound.js';
 // クリア: 丘があくびで口を開けているあいだに、その口へ入る。間に合わないと、丘が目を開けて、こちらを見る。
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, ez = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), UP = V(0, 1, 0), Z = V(0, 0, 1);
 export const S = 17, CUT = .17, s = 2.3, MAX = 11, HOP = 4.2, YAWN = 3, BIG = 8, SEE = 9, ITCH = 22, SELF = 50; // S: 丘の顔の大きさ / HOP: うつるまでの秒数 / BIG: 丘が口を開けている秒数 / SEE: 動くと見とがめられる距離 / ITCH: 丘の上にいられる秒数 / SELF: 放っておいても始まる秒数
-const LIP = [0, -.59, .69], TILT = .95, LIFT = .48; // TILT: 小さな顔は、はじめから土に立てかけたように傾いている
+const LIP = [0, -.59, .69], TILT = 1.2, LIFT = .62; // TILT: 小さな顔は、はじめから土に立てかけたように傾いている
 const NOSE = [0, -.27, .97], EYES = V(0, -.02, .5);
 // 向き: 顔の正面が n、あごが c を向く
 const aim = (n, c) => { const y = c.clone().negate().addScaledVector(n, n.dot(c)).normalize(), x = V(0, 0, 0).crossVectors(y, n); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, n)); };
@@ -22,7 +22,7 @@ class Face { // 1人ぶん。jaw: あくび、eye: 目の開き
   // 顔は動かさない。目だけが、見る相手を追う
   pose(t, look) {
     const o = this.o; o.morphTargetInfluences[0] = this.jaw; o.morphTargetInfluences[1] = this.eye;
-    const inv = this.q0.clone().invert(), v = V(0, 0, 0); for (const e of this.e) { e.visible = this.eye > .02; if (!e.visible || !look) continue; e.getWorldPosition(v); v.subVectors(look, v).normalize().applyQuaternion(inv); const m = v.y < -.3 * Math.abs(v.x) ? .50 : .62, /* まぶたに黒目が隠れない所まで */ b = v.angleTo(Z); if (b > m) { const w = V(v.x, v.y, 0).normalize(); v.set(w.x * Math.sin(m), w.y * Math.sin(m), Math.cos(m)); } e.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(Z, v), this.eye > .3 ? .3 : 1); }
+    const inv = this.q0.clone().invert(), v = V(0, 0, 0); for (const e of this.e) { e.visible = this.eye > .02; if (!e.visible || !look) continue; e.getWorldPosition(v); v.subVectors(look, v).normalize().applyQuaternion(inv); const m = v.y < -.3 * Math.abs(v.x) ? .40 : .62, /* まぶたに黒目が隠れない所まで */ b = v.angleTo(Z); if (b > m) { const w = V(v.x, v.y, 0).normalize(); v.set(w.x * Math.sin(m), w.y * Math.sin(m), Math.cos(m)); } e.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(Z, v), this.eye > .3 ? .3 : 1); }
   }
 }
 // 肌: ほかのステージの顔と同じ、素の肌。眉、まつげ、髪、くちびるの色などの飾りは、いっさいつけない（話が通じそうに見えてしまう）
@@ -38,7 +38,7 @@ function relief(P, F) {
 }
 export class Hill {
   constructor(scene, cam, low) {
-    this.scene = scene; this.cam = cam; const [cx, cz] = FIELDS[4].at, r = rng(23), eg = new THREE.SphereGeometry(1, 40, 28), em = eyeMat(); this.c = V(cx, 0, cz); this.yaw = .5; this.gy = height(cx, cz) - 4.2; const cs = Math.cos(this.yaw), sn = Math.sin(this.yaw);
+    this.scene = scene; this.cam = cam; const [cx, cz] = FIELDS[4].at, r = rng(23), eg = new THREE.SphereGeometry(1, 40, 28), em = eyeMat(.33, .10, 1); /* 小さな黒目に、針の先ほどの瞳孔 */ this.c = V(cx, 0, cz); this.yaw = .5; this.gy = height(cx, cz) - 4.2; const cs = Math.cos(this.yaw), sn = Math.sin(this.yaw);
     this.loc = (x, z) => { const a = x - cx, b = z - cz; return [a * cs - b * sn, a * sn + b * cs]; }; this.wor = (x, z) => [cx + x * cs + z * sn, cz - x * sn + z * cs];
     const geo = (name, k) => { const g = rawHead(name); g.setAttribute('rest', new THREE.BufferAttribute(g.attributes.position.array.map((v) => v * k), 3)); return g; }, G = geo('big', 5), g = this.g1 = geo('tiny', 1.5), top = relief(A.crowd.big.P, A.crowd.big.F), bm = bare(), sm = bare();
     this.big = new Face(scene, G, bm, S, A.hillEyes.big, eg, em); this.big.lie(cx, this.gy - CUT * S, cz, this.yaw); RISE.f = (x, z) => { const [a, b] = this.loc(x, z); return (top(a / S, b / S) - CUT) * S + this.gy; };
