@@ -19,7 +19,7 @@ let scene = null, envT = null, blaze = null, gaze = null, aimed = false, warm = 
 const DIE = 1.5; // 口に入ってから、のみこまれるまでの秒数
 const game = {
   calm: false, punch: 0, fails: 0, // fails: いまのステージで死んだ回数。多いほど、まわりの様子が手がかりを多く見せる
-  taken: null, get lit() { return things.lit; }, get heads() { return heads; }, mode: () => mode,
+  taken: null, get lit() { return things.lit; }, get things() { return things; }, get heads() { return heads; }, mode: () => mode,
   pan(x, z) { const a = x - P.pos.x, b = z - P.pos.z; return (a * Math.cos(P.yaw) - b * Math.sin(P.yaw)) / (Math.hypot(a, b) || 1); },
   get aspect() { return cam.aspect; },
   // 顔が飛び出してくるときは、かならずそちらを向く。q は顔の位置、k は速さ

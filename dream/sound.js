@@ -39,8 +39,6 @@ export const snd = {
   step(w, r, sn) { if (!c) return; const fx = own, t = n(), v = r ? .42 : .26; if (sn) { noise(t, .2, v * 1.1, 1100, .9, 'bandpass', fx, 700); noise(t + .06, .14, v * .7, 2600, 1.2, 'bandpass', fx); return; } noise(t, .16, v, 320, .8, 'bandpass', fx); noise(t + .02, .12, v * .5, 1900, .7, 'bandpass', fx); if (w) { noise(t + .03, .22, v * .9, 750, 1.6, 'bandpass', fx, 1700); } },
   // 寝息。ふくらんで、しぼむ
   snore(p, v) { if (!c) return; const g = pan(p, v), t = n(); noise(t, 2.2, .7, 230, .7, 'lowpass', g, 420); noise(t + 2.5, 2.9, .9, 300, .6, 'lowpass', g, 130); },
-  // あくび。長く吸いこみ、のどの奥で低くうなりながら吐く
-  yawn(p, v, big) { if (!c) return; const g = pan(p, v), t = n(), k = big ? 1.9 : 1, f = big ? .55 : 1; noise(t, 1.3 * k, .8, 420 * f, .8, 'bandpass', g, 760 * f); noise(t + 1.15 * k, 1.7 * k, 1.1, 620 * f, .7, 'bandpass', g, 300 * f); osc(t + 1.1 * k, 1.6 * k, .28, 104 * f, 82 * f, 'sawtooth', g, .35); noise(t + 1.1 * k, 1.6 * k, .8, 200 * f, .8, 'lowpass', g, 130 * f); },
   creak(p, v) { if (!c) return; const g = pan(p, v), t = n(); osc(t, .9, .2, 210, 168, 'sawtooth', g, .4); osc(t + .1, .8, .12, 431, 390, 'triangle', g, .4); noise(t, .9, .25, 900, 8, 'bandpass', g, 700); },
   flick(ok) { if (!c) return; const t = n(); noise(t, .05, .5, 3800, 1.4); noise(t + .05, .03, .4, 5600, 2); if (ok) noise(t + .07, .5, .16, 620, .6, 'bandpass', fx, 340); },
   thud(p, v, metal) { if (!c) return; const g = pan(p, v), t = n(); if (metal) for (const f of [1240, 1873, 2710]) osc(t, .22, .16, f, f * .98, 'triangle', g, .02); noise(t, .13, .8, metal ? 900 : 240, 1, 'bandpass', g, 110); },
