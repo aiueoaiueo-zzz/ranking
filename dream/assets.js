@@ -100,6 +100,10 @@ ${o.rough || ''}`)
       reflectedLight.directSpecular*=${o.dry ? '1.4' : '2.4'};reflectedLight.indirectSpecular+=(unp(fogFar)*3.4+.04)*sky*fr*(.35+.65*smoothstep(.40,.14,roughnessFactor))*${o.dry ? '.3' : '.45'};{vec3 fa=unp(fogFar);reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(min(fa.r,fa.b)),fa,.5)*.5;}}
       #endif`);
   };
+  // 口の中を真っ黒に: 口の中の面、頭の内側、開いた口の内がわを向いた壁
+  if (o.dark) { const f = m.onBeforeCompile; m.onBeforeCompile = (s) => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float jaw;').replace('#include <fog_fragment>', `#include <fog_fragment>
+      if(vR.y<-5.95)discard; /* 首の切り口を平らに */
+      if(part>.5||!gl_FrontFacing)gl_FragColor.rgb=vec3(0.);else gl_FragColor.rgb*=1.-jaw*smoothstep(.05,.6,vI.w);`); }; }
   return m;
 }
 export function eyeMat() {

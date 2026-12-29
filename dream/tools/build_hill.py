@@ -35,6 +35,6 @@ def seal(P, side, n=8):
     return D
 rest = ID + mix(eyeBlink=1.04, mouthFrown=.30, mouthStretch=.30); SL = seal(onna(V + rest), 1) + seal(onna(V + rest), 0)
 rest, moves = rest + SL, {'J': mix(jawOpen=1.15, mouthFunnel=.25), 'E': mix(eyeBlink=-1.04, eyeWide=.45) - SL}
-face('big', onna, rest, 17000, -11.5, moves, None, 1, 1800, apart='E'); face('tiny', onna, rest, 5200, -11.5, moves, None, 0, 700, apart='E');
+face('big', onna, rest, 17000, -11.5, moves, None, 1, 1800, apart='E', hole=True); face('tiny', onna, rest, 5200, -11.5, moves, None, 0, 700, apart='E');
 for k in ('bigF', 'tinyF'): o, n, _ = acc[k]; blob[o + 1:o + n:4] = bytes(n // 4)  # くちびるの赤みは塗らない
 json.dump({'q': 1 / 8000, 'acc': acc, 'eyes': eyes, 'data': base64.b64encode(bytes(blob)).decode()}, open(f'{out}/hill.json', 'w')); print(len(blob) // 1024, 'KB')
