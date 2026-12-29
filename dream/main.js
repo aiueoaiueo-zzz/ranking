@@ -19,7 +19,7 @@ let scene = null, envT = null, blaze = null, gaze = null, aimed = false, warm = 
 const DIE = 1.5; // 口に入ってから、のみこまれるまでの秒数
 const game = {
   calm: false, punch: 0, fails: 0, // fails: いまのステージで死んだ回数。多いほど、まわりの様子が手がかりを多く見せる
-  taken: null, get lit() { return things.lit; }, get things() { return things; }, get heads() { return heads; }, mode: () => mode,
+  taken: null, get lit() { return things.lit; }, get heads() { return heads; }, mode: () => mode,
   pan(x, z) { const a = x - P.pos.x, b = z - P.pos.z; return (a * Math.cos(P.yaw) - b * Math.sin(P.yaw)) / (Math.hypot(a, b) || 1); },
   get aspect() { return cam.aspect; },
   // 顔が飛び出してくるときは、かならずそちらを向く。q は顔の位置、k は速さ
@@ -137,7 +137,7 @@ const up = (e) => { const q = pt.get(e.pointerId), [ex, ey] = at(e); if (e.type 
 function build(k) {
   if (scene) { Land.free(scene, land); for (const o of [...cam.children]) { o.traverse((q) => { q.geometry?.dispose(); q.material?.dispose(); }); cam.remove(o); } }
   game.fails = 0; snd.place(k); setStage(k); [FX, FZ] = FIELDS[STAGE.k].at; scene = new THREE.Scene(); scene.environment = envT ||= Land.env(r); scene.add(cam); land = new Land(scene, touch); heads = []; guard = field = mouth = blaze = null; game.taken = null; post.u.sun.value = 0;
-  if (k >= 2) { field = new (k === 2 ? Snow : Hill)(scene, cam, touch); start.copy(field.start); start.y = height(start.x, start.z) + 1.6; yaw0 = field.yaw0; } else if (k) { field = new Sun(scene, cam, touch, r); start.copy(field.start); start.y = height(start.x, start.z) + 1.6; yaw0 = Math.atan2(start.x - field.g0.x, start.z - field.g0.z); } else forest();
+  if (k >= 2) { field = new (k === 2 ? Snow : Hill)(scene, cam, touch); start.copy(field.start); start.y = height(start.x, start.z) + 1.6; yaw0 = field.yaw0; if (field.big) land.bald(field.l, 2.2); } else if (k) { field = new Sun(scene, cam, touch, r); start.copy(field.start); start.y = height(start.x, start.z) + 1.6; yaw0 = Math.atan2(start.x - field.g0.x, start.z - field.g0.z); } else forest();
   things = new Things(scene, cam); things.sx = start.x; things.sz = start.z; things.reset(); land.shade(cam);
   // 切り替わる瞬間に固まらないよう、描画プログラムを先に準備しておく
   const f = things.fire; f.visible = true; post.size(64, 64); land.snap = true; land.update(.016, 0, cam); r.setRenderTarget(post.a); r.compile(scene, cam); r.setRenderTarget(null);

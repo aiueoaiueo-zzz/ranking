@@ -80,6 +80,8 @@ export class Pool { // 近くにある個体だけを描くインスタンス群
   end() { for (const o of this.m) { o.count = this.n; o.instanceMatrix.needsUpdate = true; o.instanceColor.needsUpdate = true; } }
 }
 export class Land {
+  // 草を抜いて、土をむき出しにする（顔が抜ける穴のまわり）
+  bald(l, r) { const d = this.tA.image.data, H = THREE.DataUtils.toHalfFloat, F = THREE.DataUtils.fromHalfFloat; for (const { x, z } of l) { const c = Math.floor((x / EXT + .5) * MN), e = Math.floor((z / EXT + .5) * MN); for (let j = e - 7; j <= e + 7; j++) for (let i = c - 7; i <= c + 7; i++) { const o = (j * MN + i) * 4 + 1, q = Math.max(0, Math.hypot(((i + .5) / MN - .5) * EXT - x, ((j + .5) / MN - .5) * EXT - z) - r) * .9; d[o] = H(Math.min(F(d[o]), q)); } } this.tA.needsUpdate = true; }
   constructor(scene, low) {
     this.scene = scene; this.low = low; scene.fog = new THREE.Fog(0, .03, 0);
     this.skyU = { lo: { value: C3(0, 0, 0) }, hi: { value: 0 } };
