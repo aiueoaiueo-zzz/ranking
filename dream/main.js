@@ -109,7 +109,7 @@ let title = 0; const end = () => { free(); document.exitPointerLock?.(); documen
 function draw() { if (mouth?.g.visible) mouth.light(scene, land); else { land.update(fdt, T, cam); if (!touch || shadeN++ % (post.scale < .8 ? 4 : 2) === 0 || window.dbg?.hold) r.shadowMap.needsUpdate = true; } post.u.time.value = T % 100; post.u.dread.value = dread; post.u.black.value = Math.max(black, mode === 'play' && field ? field.shut : 0); post.render(scene, cam); }
 // 横画面だけ。縦のまま開いた端末では、ゲームごと90度回して描く（本体を横に持てば、そのまま遊べる）。縦長の窓では、上下に黒い帯をつける
 let last = 0, W = 0, H = 0, iw = 0, ih = 0, turned = false, slow = .016; const at = (e) => (turned ? [e.clientY, iw - e.clientX] : [e.clientX, e.clientY - (ih - H) / 2]);
-function fit() { if (innerWidth === iw && innerHeight === ih) return; iw = innerWidth; ih = innerHeight; const t = ih > iw && (touch || 'ontouchstart' in window); if (t !== turned) free(); turned = t; W = turned ? ih : iw; H = turned ? iw : Math.min(ih, Math.round(iw * .75)); const b = document.body; b.classList.toggle('turn', turned); b.style.width = W + 'px'; b.style.height = H + 'px'; b.style.top = turned ? 0 : (ih - H) / 2 + 'px'; b.style.setProperty('--h', H / 100 + 'px'); cam.aspect = W / H; cam.updateProjectionMatrix(); post.size(W, H); }
+function fit() { if (W && innerWidth === iw && innerHeight === ih) return; /* ステージを作った直後（W = 0）は、必ず元の大きさにもどす */ iw = innerWidth; ih = innerHeight; const t = ih > iw && (touch || 'ontouchstart' in window); if (t !== turned) free(); turned = t; W = turned ? ih : iw; H = turned ? iw : Math.min(ih, Math.round(iw * .75)); const b = document.body; b.classList.toggle('turn', turned); b.style.width = W + 'px'; b.style.height = H + 'px'; b.style.top = turned ? 0 : (ih - H) / 2 + 'px'; b.style.setProperty('--h', H / 100 + 'px'); cam.aspect = W / H; cam.updateProjectionMatrix(); post.size(W, H); }
 function frame(n) {
   requestAnimationFrame(frame); if (window.dbg?.hold) return; const raw = (n - last) / 1000; last = n; fit();
   if (mode === 'pause' || mode === 'title2' || mode === 'dead') return; step(Math.min(.05, Math.max(.001, raw))); draw(); if (T > 2 && raw < .4) { slow = slow * .96 + raw * .04; if (slow > .027 && post.scale > .45) { post.scale -= .1; slow = .018; post.size(W, H); } }
@@ -144,7 +144,7 @@ function build(k) {
   if (field?.ready) { field.ready(P); P.pos.y = start.y; cam.position.copy(P.pos); r.setRenderTarget(post.a); r.compile(scene, cam); r.setRenderTarget(null); draw(); field.reset(); draw(); }
   else if (field) { for (const o of [field.held, field.ring, field.man.bloom, field.me, ...field.hands]) o.visible = true; P.pos.copy(field.start); field.on = true; field.t0 = -12; field.look(.016, 0, P, true); r.setRenderTarget(post.a); r.compile(scene, cam); r.setRenderTarget(null); draw(); field.reset(); field.look(.016, 0, P, true); draw(); }
   else { mouth.enter(cam); r.setRenderTarget(post.a); r.compile(scene, cam); mouth.update(0, true); mouth.view(cam, 0, true); draw(); mouth.leave(); }
-  f.visible = false; W = H = 0; land.snap = true; land.tick = 0; save(k);
+  f.visible = false; W = H = 0; fit(); land.snap = true; land.tick = 0; save(k);
 }
 function forest() {
   setup(scene, touch ? 3 : 5); blaze = new Blaze(scene);
