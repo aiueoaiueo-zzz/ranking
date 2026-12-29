@@ -22,9 +22,6 @@ function bite() { if (gBite) return gBite; const g = A.open.clone(), p = g.attri
  const lowEye = () => gLow ||= new THREE.SphereGeometry(1, 14, 10);
 export function assign(list) { const key = (h) => h.mob ? h.mob - 99 : h.state === 'still' ? h.dist : -1, s = list.filter((h) => !h.away).sort((a, b) => key(a) - key(b)), keep = s.slice(0, s[0]?.mob ? pool.length : calmN); for (const h of list) if (h.full && !keep.includes(h)) { h.full.g.visible = false; h.full.owner = null; h.full = null; } for (const h of keep) if (!h.full && (h.dist < 26 || h.mob)) { const f = pool.find((p) => !p.owner); if (f) { f.owner = h; h.full = f; f.g.visible = true; } } }
 
-// 群がった顔どうしが、めり込まずに押しのけ合う。突っこんでいる顔ほど強い
-export function jostle(l) { const q = l.filter((h) => h.mob && h.shove && ['rush', 'pop'].includes(h.state) && h.t > .05), w = (h) => (h.state === 'pop' ? 3 : h.lunge) - h.mob * .001, d = V(0, 0, 0); for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) { const a = w(q[i]) > w(q[j]) ? q[i] : q[j], b = a === q[i] ? q[j] : q[i]; d.copy(b.pos).sub(a.pos); d.y *= .72; const m = d.length(); if (m > 2.25) continue; if (m < .05) d.set(.05, .05, 0); d.normalize().multiplyScalar((2.25 - m) * .55); b.shove.add(d); if (b.shove.length() > 5) b.shove.setLength(5); } }
-
 export class Sleeper {
   constructor(scene, i, x, z, yaw, tall) {
     const gy = height(x, z); this.i = i; this.z0 = z; this.base = V(x, gy + BOUGH, z); this.yaw0 = yaw; this.home = V(x, gy + tall, z);
@@ -36,12 +33,13 @@ export class Sleeper {
     this.neck = new THREE.Mesh(g, mNeck); this.neck.frustumCulled = false; scene.add(this.neck);
     this.pos = this.home.clone(); this.q = new THREE.Quaternion(); this.w = { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }; this.eye = V(0, 0, 1); this.off = 0; this.reset();
   }
-  reset() { this.state = 'still'; this.t = 0; this.pos.copy(this.home); this.q.setFromEuler(new THREE.Euler(-.1, this.yaw0, Math.PI + (this.i * 1.7 % 1 - .5) * .3, 'YXZ')); this.q0 = this.q.clone(); Object.assign(this.w, { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }); this.dirty = 2; this.isOpen = false; this.next = 3 + Math.random() * 22; this.roll = Math.random() * 10; this.stir = 0; this.poke = 0; this.heat = 0; this.grow = 1; this.mob = 0; this.lunge = 0; this.shove = V(0, 0, 0); }
+  reset() { this.state = 'still'; this.t = 0; this.pos.copy(this.home); this.q.setFromEuler(new THREE.Euler(-.1, this.yaw0, Math.PI + (this.i * 1.7 % 1 - .5) * .3, 'YXZ')); this.q0 = this.q.clone(); Object.assign(this.w, { blink: 1, jaw: 0, smile: 0, wide: 0, rage: 0 }); this.dirty = 2; this.isOpen = false; this.next = 3 + Math.random() * 22; this.roll = Math.random() * 10; this.stir = 0; this.poke = 0; this.heat = 0; this.grow = 1; this.mob = 0; this.ring = false; }
   set(s) { this.state = s; this.t = 0; this.s0 = this.pos.clone(); this.qs = this.q.clone(); }
   provoke() { if (this.state === 'still') { this.set('glare'); return true; } }
   // 木を燃やされた。全員がいっせいに見て、いっせいに来る。rank 0 が食べる役
   rage(rank) { this.mob = rank + 1; this.set('glare'); }
-  slot(P, game) { const i = this.mob - 1, n = Math.min(1, Math.max(.5, game.aspect * .95)), S = [[0, .5, 4.7], [-2.9, .4, 5.2], [2.9, .6, 5.2], [-1.75, 3.3, 5.8], [1.75, 3.5, 5.8], [-4.8, 2.3, 6.6], [4.8, 2.1, 6.6]], [x, h, d] = S[i] || [((i * 2.399) % 1 * 2 - 1) * 9, .6 + (i * 1.618 % 1) * 6, 8.5 + i % 4]; const g = this.front(P, d, h + (n < .8 ? Math.abs(x) * .45 : 0)), l = Math.hypot(P.fwd.x, P.fwd.z) || 1; g.x += -P.fwd.z / l * x * n; g.z += P.fwd.x / l * x * n; return g; }
+  // 全員の口が、自分をぐるりと囲む位置。k が1になるまで、さらにせばまる
+  maw(P, game, k) { const i = this.mob - 1, n = Math.min(1, Math.max(.6, game.aspect * .6)), S = [[0, .3, 2.6], [-1.65, .95, 2.2], [1.65, 1.05, 2.2], [-2.5, -.35, 1.7], [2.5, -.25, 1.7], [-3.6, 1.3, 3.2], [3.6, 1.4, 3.2]], [x, h, d] = S[i] || [((i * 2.399) % 1 * 2 - 1) * 5.5, 1 + (i * 1.618 % 1) * 3.2, 4.6 + i % 4 * .7], c = 1 - .3 * k, g = this.front(P, d * c, h * c), l = Math.hypot(P.fwd.x, P.fwd.z) || 1; g.x += -P.fwd.z / l * x * n * c; g.z += P.fwd.x / l * x * n * c; return g; }
   front(P, d, h) { const l = Math.hypot(P.fwd.x, P.fwd.z) || 1; return V(P.pos.x + P.fwd.x / l * d, P.pos.y + h, P.pos.z + P.fwd.z / l * d); }
   facing(P, roll = 0) { const f = P.pos.clone().sub(this.pos); return new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan2(-f.y, Math.hypot(f.x, f.z)), Math.atan2(f.x, f.z), Math.PI + roll, 'YXZ')); }
   update(dt, t, P, game) {
@@ -62,14 +60,12 @@ export class Sleeper {
     } else if (S === 'pop') { // いきなり目の前。口があいて、そのまま食う
       look = true; const e = Math.min(1, this.t / .06), u = Math.min(1, this.t / (this.mob ? .16 : .2)); w.blink = 0; w.wide = 1.7; w.rage = .5; w.jaw = .35 + (JAW - .35) * Math.min(1, u * 1.6); wk = 60; bk = 60; this.q.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, Math.atan2(-P.fwd.x, -P.fwd.z), Math.PI + Math.sin(t * 61) * .05, 'YXZ')), 1 - Math.exp(-50 * dt));
       const g = this.front(P, 3.05 - 1 * u * u, .72 - .36 * u).sub(MOUTH.clone().multiplyScalar(SIZE).applyQuaternion(this.q)); g.x += Math.sin(t * 73) * .03; g.y += Math.sin(t * 67) * .03; this.pos.lerpVectors(this.s0, g, e); if (u >= 1) this.set('gulp');
-    } else if (S === 'rush') { // 全員の枝が、いちどにのびて、目の前を埋める
-      look = true; const u = Math.min(1, this.t / (C ? .8 : .12)), e = C ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3, g = this.slot(P, game), k = this.s0.clone().lerp(g, .5); k.y = Math.max(this.s0.y, g.y) + 1; g.y += Math.sin(t * 2.3 + this.i * 2) * .12; g.addScaledVector(P.pos.clone().sub(g).normalize(), Math.max(0, this.t - (C ? .8 : .12)) * (C ? .5 : 1.4)); this.pos.set(0, 0, 0).addScaledVector(this.s0, (1 - e) ** 2).addScaledVector(k, 2 * e * (1 - e)).addScaledVector(g, e * e);
-      // 着いたら、われ先にと口を突き出し、かわるがわる、のみこもうとしてくる。口をあけて突っこむ → 目の前で閉じる → 引いて、また来る
-      const A = C ? .8 : .12, gap = C ? .17 : .12, T = C ? .8 : .3, o = this.mob <= 7 ? [6, 0, 1, 2, 3, 4, 5][this.mob - 1] : 1 + this.mob * 1.7 % 6, x = (this.t - A - o * gap) / T, v = x < 0 ? 0 : x % 1.25, L = v >= 1 ? 0 : v < .45 ? (v / .45) ** 2 : 1 - ((v - .45) / .55) ** 1.5;
-      this.q.slerp(this.facing(P, Math.sin(this.i * 5) * .25 * (1 - L)), 1 - Math.exp(-(C ? 5 : 40) * dt));
-      if (L > 0) { const s = this.slot(P, game).sub(P.pos), f = V(P.fwd.x, 0, P.fwd.z).normalize(), side = Math.max(-1, Math.min(1, (s.x * -f.z + s.z * f.x) / 3)), m = this.front(P, this.mob <= 7 ? 1.35 : 3.2, .16 + .2 * Math.max(-1, Math.min(1, s.y - 1.5))); m.x += -f.z * side * .8; m.z += f.x * side * .8; this.pos.lerp(m.sub(MOUTH.clone().multiplyScalar(SIZE).applyQuaternion(this.q)), L); if (!C && v < .5 && v + dt / T >= .45) game.punch = Math.max(game.punch, .8); }
-      this.lunge = L; this.pos.addScaledVector(this.shove, 1 - .75 * L); this.shove.multiplyScalar(Math.exp(-5 * dt));
-      w.blink = 0; w.wide = C ? .5 : 1.7; w.jaw = u * JAW * (v > .47 && v < .72 ? .25 : 1); wk = C ? 9 : 40; bk = 20; if (this.mob === 1 && this.t > (C ? 2.1 : .95)) this.set(C ? 'reach' : 'pop');
+    } else if (S === 'rush') { // 口を開けたまま、全員がひとつの動きで、いちどに閉じてくる。止まらず、ゆれず、引き返さない（もみ合わせると、こっけいに見える）
+      look = true; const T = C ? 1.5 : .4, u = Math.min(1, this.t / T), e = C ? u * u * (3 - 2 * u) : u * u, off = MOUTH.clone().multiplyScalar(SIZE), g = this.maw(P, game, Math.min(1, Math.max(0, this.t - T) / (C ? 1.4 : .3)));
+      if (!this.ring) { this.ring = true; if (!C || !game.inView(this.s0)) { const o = this.maw(P, game, 0), p = P.pos; this.pos.set(p.x + (o.x - p.x) * 3.4, p.y + (o.y - p.y) * 1.7 + (this.mob === 1 ? 2.6 : 1.4), p.z + (o.z - p.z) * 3.4); this.q.copy(this.facing(P)); this.pos.sub(off.clone().applyQuaternion(this.q)); this.s0.copy(this.pos); this.w.jaw = .5; } } // 横や後ろから横切ると乱れて見えるので、視線が向いた先の闇に、輪になってそろう
+      this.q.slerp(this.facing(P), 1 - Math.exp(-(C ? 5 : 40) * dt));
+      g.sub(off.applyQuaternion(this.q)); const k = this.s0.clone().lerp(g, .5); this.pos.set(0, 0, 0).addScaledVector(this.s0, (1 - e) ** 2).addScaledVector(k, 2 * e * (1 - e)).addScaledVector(g, e * e);
+      w.blink = 0; w.wide = C ? .5 : 1.7; w.rage = C ? 0 : .8; w.jaw = JAW * Math.min(1, u * 1.4); wk = C ? 6 : 30; bk = 20; if (this.mob === 1 && u >= 1) this.set(C ? 'reach' : 'pop');
     } else if (S === 'reach' || S === 'hold' || S === 'gulp') { // 枝がのびて、目の前へ
       look = true; const T = { reach: C ? .9 : .3, hold: C ? .25 : .3, gulp: C ? .5 : .09 }[S], u = Math.min(1, this.t / T), e = C ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 3;
       const straight = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, Math.atan2(-P.fwd.x, -P.fwd.z), Math.PI + Math.sin(t * 1.3) * .04, 'YXZ')); this.q.slerp(straight, 1 - Math.exp(-(C ? 7 : 16) * dt)); // 口を真正面に向ける
