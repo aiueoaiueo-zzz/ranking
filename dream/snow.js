@@ -220,7 +220,7 @@ export class Snow {
     if (this.bit.length) { const M = new THREE.Matrix4(); this.bits.count = this.bit.length; this.bit.forEach((b, i) => { b.v.y -= 9.8 * dt; b.p.addScaledVector(b.v, dt); const y = floor(b.p.x, b.p.z) + .03; if (b.p.y < y) { b.p.y = y; b.v.set(0, 0, 0); } this.bits.setMatrixAt(i, M.compose(b.p, b.q ||= new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 1.7, i * 2.3, i)), V(b.s, b.s * .8, b.s))); }); this.bits.instanceMatrix.needsUpdate = true; }
     this.ice0.update(dt, t);
   }
-  title(dt, T, P, cam) { const a = this.a0 + .1 + Math.sin(T * .08) * .07, p = this.post, s = Math.sin(this.a0), c = Math.cos(this.a0), n = cam.aspect < 1; cam.position.set(p.x + Math.sin(a) * 6.2 - c * -.9, 0, p.z + Math.cos(a) * 6.2 + s * -.9); cam.position.y = height(cam.position.x, cam.position.z) + 1.5; cam.fov = n ? 74 : 56; cam.updateProjectionMatrix(); cam.lookAt(p.x, p.y + 2.1, p.z); P.pos.copy(cam.position); this.man.pose(T, true); this.look(dt, T, P, true); return 6; }
+  title(dt, T, P, cam) { const a = this.a0 + .1 + Math.sin(T * .08) * .07, p = this.post, s = Math.sin(this.a0), c = Math.cos(this.a0); cam.position.set(p.x + Math.sin(a) * 6.2 - c * -.9, 0, p.z + Math.cos(a) * 6.2 + s * -.9); cam.position.y = height(cam.position.x, cam.position.z) + 1.5; cam.fov = 56; cam.updateProjectionMatrix(); cam.lookAt(p.x, p.y + 2.1, p.z); P.pos.copy(cam.position); this.man.pose(T, true); this.look(dt, T, P, true); return 6; }
   // 描画プログラムの準備用に、隠してある物をすべて出す
   ready(P) { for (const o of this.warm) o.visible = true; this.bits.count = 1; for (const o of this.ice0.m) o.count = 1; this.steps.put(this.start.x, this.start.z, 0); this.holes.put(this.start.x, this.start.z, 0); P.pos.copy(this.start); this.look(.016, 0, P, true); }
 }

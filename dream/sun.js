@@ -158,7 +158,7 @@ export class Sun {
   }
   // 30秒たった。畑の真ん中に、自分が咲いている
   bloom(P) { this.bloomed = true; this.meM.u.value = 1; this.me.visible = true; this.giant.visible = this.tree.visible = false; const y = height(P.pos.x, P.pos.z), a = P.yaw + Math.PI; this.me.position.set(P.pos.x, y, P.pos.z); this.me.rotation.y = a; this.me.scale.setScalar(1.5); this.aim.set(P.pos.x, y + 4, P.pos.z); this.held.visible = this.ring.visible = false; this.spot = V(P.pos.x, y, P.pos.z); this.ba = a; { const dx = Math.sin(a + .25), dz = Math.cos(a + .25); this.l.forEach((f) => { const x = f.x - P.pos.x, z = f.z - P.pos.z, u = clamp(x * dx + z * dz, 0, 5.2); f.gone = Math.hypot(x - dx * u, z - dz * u) < 1.15; }); } this.man.g.visible = false; }
-  bloomView(dt, t, u, cam, P, C) { const a = this.ba + .25 + u * .05, d = 4.6 - u * .25; cam.position.set(this.spot.x + Math.sin(a) * d, this.spot.y + 2.5, this.spot.z + Math.cos(a) * d); cam.lookAt(this.spot.x, this.spot.y + 3.1, this.spot.z); cam.fov = cam.aspect < 1 ? 74 : 56; cam.updateProjectionMatrix(); this.look(dt, t, P, C); }
+  bloomView(dt, t, u, cam, P, C) { const a = this.ba + .25 + u * .05, d = 4.6 - u * .25; cam.position.set(this.spot.x + Math.sin(a) * d, this.spot.y + 2.5, this.spot.z + Math.cos(a) * d); cam.lookAt(this.spot.x, this.spot.y + 3.1, this.spot.z); cam.fov = 56; cam.updateProjectionMatrix(); this.look(dt, t, P, C); }
   // 番人のかわりに首のない人が、畑のはしに立ちふさがる
   edge(P, ox, oz) { if (this.on || this.state === 'hunt' || this.state === 'grab') return; const m = this.man.pos; m.set(P.pos.x + ox * 7, 0, P.pos.z + oz * 7); this.man.yaw = Math.atan2(-ox, -oz); this.state = 'hunt'; this.st = this.lost = 0; }
 }

@@ -64,7 +64,7 @@ def face(name, warp, expr, tris, cut, moves=None, wr=None, fine=0, teeth=0, mout
     keep = np.zeros(len(V), bool); keep[:11248] = True; keep[11248:13294] = mouth; keep[14062:21451] = teeth > 0
     P0 = warp(V + expr); moves = moves or {}; J0 = np.hstack([np.zeros((len(V), 0))] + [warp(V + expr + m) - P0 for m in moves.values()]); part = PART.copy(); lipP = P0[LIP]
     for a, b in ((21451, 23021), (23021, 24591)): e = (P0[a:b] - O) * SC; mn, mx = e.min(0), e.max(0); eyes.setdefault(name, []).append([*((mn + mx) / 2).tolist(), float((mx - mn).mean() / 2)])
-    F = F0[(F0 < 21451).all(1)]; F = F[keep[F].all(1)]; F = F[(P0[F][:, :, 1] > cut).all(1)]; groups = [(F[(F < 17039).all(1)], tris)] + ([(F[(F >= 17039).all(1)], teeth)] if teeth else []); oP, oN, oI, oF, oJ = [], [], [], [], []; base = 0
+    F = F0[(F0 < 21451).all(1)]; F = F[keep[F].all(1)]; F = F[(P0[F][:, :, 1] > cut).all(1)]; groups = [(F[(F < 17039).all(1)], tris)] + ([(t, teeth // 2) for t in (lambda T, u: (T[~u], T[u]))(F[(F >= 17039).all(1)], np.abs(J0[F[(F >= 17039).all(1)]]).max((1, 2)) > .3)] if teeth else []); oP, oN, oI, oF, oJ = [], [], [], [], []; base = 0
     for g, (Fg, nt) in enumerate(groups):
         u = np.unique(Fg); rm = -np.ones(len(V), int); rm[u] = np.arange(len(u)); f = rm[Fg]; D = np.hstack([P0[u], J0[u], part[u][:, None]])
         if g == 0:
