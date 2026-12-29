@@ -100,10 +100,10 @@ ${o.rough || ''}`)
       reflectedLight.directSpecular*=${o.dry ? '1.4' : '2.4'};reflectedLight.indirectSpecular+=(unp(fogFar)*3.4+.04)*sky*fr*(.35+.65*smoothstep(.40,.14,roughnessFactor))*${o.dry ? '.3' : '.45'};{vec3 fa=unp(fogFar);reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(min(fa.r,fa.b)),fa,.5)*.5;}}
       #endif`);
   };
-  // 口の中を真っ黒に: 口の中の面、頭の内側、開いた口の内がわを向いた壁
-  if (o.dark) { const f = m.onBeforeCompile; m.onBeforeCompile = (s) => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float jaw;').replace('#include <fog_fragment>', `#include <fog_fragment>
+  // 口の中を、奥ほど真っ黒に: 口の中の面、開いた口の内がわを向いた壁。頭の内側は真っ黒
+  if (o.dark) { const f = m.onBeforeCompile; m.onBeforeCompile = (s) => { f(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWy;').replace('#include <project_vertex>', 'vWy=(modelMatrix*vec4(transformed,1.)).y;\n#include <project_vertex>'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float jaw,lipy;varying float vWy;').replace('#include <fog_fragment>', `#include <fog_fragment>
       if(vR.y<-5.95)discard; /* 首の切り口を平らに */
-      if(part>.5||!gl_FrontFacing)gl_FragColor.rgb=vec3(0.);else gl_FragColor.rgb*=1.-jaw*smoothstep(.05,.6,vI.w);`); }; }
+      float dp=smoothstep(-3.6,.6,vWy-lipy);dp*=dp;if(!gl_FrontFacing)gl_FragColor.rgb=vec3(0.);else if(part>.5)gl_FragColor.rgb*=.015+.07*dp;else gl_FragColor.rgb*=mix(1.,.07+.60*dp,jaw*smoothstep(.05,.8,vI.w));`); }; }
   return m;
 }
 export function eyeMat() {
