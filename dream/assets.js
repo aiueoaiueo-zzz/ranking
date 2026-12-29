@@ -28,9 +28,9 @@ vec3 skyFog(float y,vec3 lo,float hi){float k=smoothstep(.0,.62,y);return mix(lo
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogP;\n#endif'; THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogP=mvPosition.xyz;\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear,fogFar;varying vec3 vFogP;${fogGLSL}
  float dh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
- float dn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dh(i),dh(i+vec2(1.,0.)),f.x),mix(dh(i+vec2(0.,1.)),dh(i+1.),f.x),f.y);}
+ float dn(vec2 p,float n){vec2 i=mod(floor(p),n),j=mod(i+1.,n),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dh(i),dh(vec2(j.x,i.y)),f.x),mix(dh(vec2(i.x,j.y)),dh(j),f.x),f.y);} // 120mで1周する
  // 木もれ日: 光の向きにそって、明るい所と暗い所のまだらを落とす。強さは fogNear の整数の桁
- float dapple(){float k=floor(fogNear)*.1;if(k<.01)return 1.;vec3 w=cameraPosition+vFogP*mat3(viewMatrix);vec2 p=w.xz+w.y*vec2(.4545,.6364);float n=dn(p*.62)*.68+dn(p*1.9+7.)*.32;return mix(1.,.22+1.2*smoothstep(.30,.66,n),k);}
+ float dapple(){float k=floor(fogNear)*.1;if(k<.01)return 1.;vec3 w=cameraPosition+vFogP*mat3(viewMatrix);vec2 p=w.xz+w.y*vec2(.4545,.6364);float n=dn(p*.6166667,74.)*.68+dn(p*1.9+7.,228.)*.32;return mix(1.,.22+1.2*smoothstep(.30,.66,n),k);}
 #endif`;
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
  #if defined( USE_FOG ) && UNROLLED_LOOP_INDEX == 0
@@ -38,7 +38,8 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
  #endif`);
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
  float fd=length(vFogP);vec3 fw=normalize(vFogP);float fy=dot(viewMatrix[1].xyz,fw);float wy=cameraPosition.y+fy*fd;
- float ft=1.-exp(-pow(fd*fract(fogNear),1.55)*(1.+.9*exp(-max(wy,0.)*.55)));gl_FragColor.rgb=mix(gl_FragColor.rgb,skyFog(fy,fogColor,fogFar),clamp(ft,0.,1.));
+ float ft=1.-exp(-pow(fd*fract(fogNear),1.55)*(1.+.9*exp(-max(wy,0.)*.55)));if(abs(floor(fogNear)-5.)<.5)ft=max(ft,smoothstep(28.,58.,fd)); /* ひまわり畑: 遠くの花は、うすれて霧に消える。くり返しの境目を見せない */
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,skyFog(fy,fogColor,fogFar),clamp(ft,0.,1.));
 #endif`;
 
 // 木の皮: 焼きこんだ凹凸(bark)と、上の面や根元の苔。雪のステージでは、苔のかわりに雪がのる

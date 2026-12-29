@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { A, Build, tri } from './assets.js';
-import { STUMPS, STAGE, FIELDS, POND, floor, pathDist, clearAt, solidAt, rng } from './land.js';
+import { STUMPS, STAGE, FIELDS, POND, floor, pathDist, clearAt, solidAt, rng, wr } from './land.js';
 import { snd } from './sound.js';
 // 手に取れる物。見分ける印は、いっさい出さない。
 const V = (x, y, z) => new THREE.Vector3(x, y, z), FUEL = 40;
@@ -34,11 +34,12 @@ export class Things {
   update(dt, t, P, game, bob) {
     this.hand(dt, t, bob);
     for (const o of this.l) if (o.st === 'fly') { o.fly += dt; o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt); o.g.rotation.x += dt * 9; o.g.rotation.z += dt * 6; const pan = game.pan(o.p.x, o.p.z), d = o.p.distanceTo(P.pos), vol = .7 / (1 + d * .12);
-      if (!o.hit && game.struck?.(o)) { o.hit = true; o.v.multiplyScalar(-.2); snd.thud(pan, vol, false); }
-      for (const h of game.heads) if (!o.hit && !h.away && o.p.distanceTo(h.pos) < 1.55) { o.hit = true; o.v.multiplyScalar(-.25); snd.thud(pan, vol, false); game.provoke(h); }
-      if (o.p.y < 7 && solidAt(o.p.x, o.p.z) && !o.tr && !this.onStump(o.p)) { o.tr = true; if (Math.abs(o.v.x) + Math.abs(o.v.z) > 2) { o.v.x *= -.3; o.v.z *= -.3; snd.thud(pan, vol, o.kind === 'can'); } } const gy = floor(o.p.x, o.p.z) + o.h * o.s; if (o.p.y < gy) { o.p.y = gy; if (o.v.y < -1.2) { snd.thud(pan, vol * .8, o.kind === 'can'); game.noise?.(o.p.x, o.p.z); for (const h of game.heads) if (h.dist < 40 && Math.hypot(h.base.x - o.p.x, h.base.z - o.p.z) < 6) h.stir = 2.5; } o.v.y *= -.3; o.v.x *= .55; o.v.z *= .55; if (o.v.length() < .6) { o.st = 'lie'; o.hit = o.tr = false; o.g.rotation.set(o.kind === 'stone' ? 0 : Math.PI / 2, o.g.rotation.y, 0, 'YXZ'); } } o.g.position.copy(o.p); }
+      if (!o.hit && game.struck?.(o)) { o.hit = true; o.v.multiplyScalar(-.2); snd.thud(pan, vol, o.kind === 'can'); }
+      for (const h of game.heads) if (!o.hit && !h.away && o.p.distanceTo(h.pos) < 1.55) { o.hit = true; o.v.multiplyScalar(-.25); snd.thud(pan, vol, o.kind === 'can'); game.provoke(h); }
+      if (o.p.y < 7 && solidAt(o.p.x, o.p.z, o.p.y) && !o.tr && !this.onStump(o.p)) { o.tr = true; if (Math.abs(o.v.x) + Math.abs(o.v.z) > 2) { o.v.x *= -.3; o.v.z *= -.3; snd.thud(pan, vol, o.kind === 'can'); } } const gy = floor(o.p.x, o.p.z) + o.h * o.s; if (o.p.y < gy) { o.p.y = gy; if (o.v.y < -1.2) { snd.thud(pan, vol * .8, o.kind === 'can'); game.noise?.(o.p.x, o.p.z); for (const h of game.heads) if (h.dist < 40 && Math.hypot(h.base.x - o.p.x, h.base.z - o.p.z) < 6) h.stir = 2.5; } o.v.y *= -.3; o.v.x *= .55; o.v.z *= .55; if (o.v.length() < .6) { o.st = 'lie'; o.hit = o.tr = false; o.g.rotation.set(o.kind === 'stone' ? 0 : Math.PI / 2, o.g.rotation.y, 0, 'YXZ'); } } o.g.position.copy(o.p); }
+    if (STAGE.k === 1) for (const o of this.l) if (o.st !== 'hand') { o.p.x = P.pos.x + wr(o.p.x - P.pos.x); o.p.z = P.pos.z + wr(o.p.z - P.pos.z); o.g.position.copy(o.p); } // くり返す畑では、いちばん近い写しの所に置く
     // 使い切ったライターは消え、別の切り株に新しいものが落ちている
     const l = this.lighter; if (l && l.fuel <= 0 && !this.lit && game.mode() === 'play') { this.lighter = null; const s = STUMPS.filter((o) => Math.hypot(o.x - P.pos.x, o.z - P.pos.z) > 15), q = s[Math.random() * s.length | 0]; l.fuel = FUEL; this.put(l, q.x, q.y + .005, q.z); }
   }
-  onStump(p) { return p.y > floor(p.x, p.z) + .8 && STUMPS.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < .6); }
+  onStump(p) { return p.y > floor(p.x, p.z) + .8 && STUMPS.some((s) => Math.hypot(wr(s.x - p.x), wr(s.z - p.z)) < .6); }
 }
