@@ -141,7 +141,7 @@ function build(k) {
   things = new Things(scene, cam); things.sx = start.x; things.sz = start.z; things.reset(); land.shade(cam);
   // 切り替わる瞬間に固まらないよう、描画プログラムを先に準備しておく
   const f = things.fire; f.visible = true; post.size(64, 64); land.snap = true; land.update(.016, 0, cam); r.setRenderTarget(post.a); r.compile(scene, cam); r.setRenderTarget(null);
-  if (field?.ready) { field.ready(P); P.pos.y = start.y; cam.position.copy(P.pos); r.setRenderTarget(post.a); r.compile(scene, cam); r.setRenderTarget(null); draw(); field.reset(); draw(); }
+  if (field?.ready) { field.ready(P); P.pos.y = start.y; cam.position.copy(P.pos); r.setRenderTarget(post.a); r.compile(scene, cam); r.setRenderTarget(null); r.shadowMap.needsUpdate = true; draw(); field.reset(); draw(); }
   else if (field) { for (const o of [field.held, field.ring, field.man.bloom, field.me, ...field.hands]) o.visible = true; P.pos.copy(field.start); field.on = true; field.t0 = -12; field.look(.016, 0, P, true); r.setRenderTarget(post.a); r.compile(scene, cam); r.setRenderTarget(null); draw(); field.reset(); field.look(.016, 0, P, true); draw(); }
   else { mouth.enter(cam); r.setRenderTarget(post.a); r.compile(scene, cam); mouth.update(0, true); mouth.view(cam, 0, true); draw(); mouth.leave(); }
   f.visible = false; W = H = 0; fit(); land.snap = true; land.tick = 0; save(k);
