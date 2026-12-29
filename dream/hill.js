@@ -9,12 +9,12 @@ import { snd } from './sound.js';
 // クリア: 丘があくびで口を開けているあいだに、その口へ入る。間に合わないと、丘が目を開けて、こちらを見る。
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, ez = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), UP = V(0, 1, 0), Z = V(0, 0, 1);
 export const S = 17, CUT = .17, s = 2.3, MAX = 11, HOP = 4.2, YAWN = 3, BIG = 8, SEE = 9, ITCH = 22, SELF = 50; // S: 丘の顔の大きさ / HOP: うつるまでの秒数 / BIG: 丘が口を開けている秒数 / SEE: 動くと見とがめられる距離 / ITCH: 丘の上にいられる秒数 / SELF: 放っておいても始まる秒数
-const LIP = [0, -.59, .69], TILT = .95, LIFT = .48; // TILT: 小さな顔は、はじめから土に立てかけたように傾いている（髪の形と対。build_hill.py）
+const LIP = [0, -.59, .69], TILT = .95, LIFT = .48; // TILT: 小さな顔は、はじめから土に立てかけたように傾いている
 const NOSE = [0, -.27, .97], EYES = V(0, -.02, .5);
 // 向き: 顔の正面が n、あごが c を向く
 const aim = (n, c) => { const y = c.clone().negate().addScaledVector(n, n.dot(c)).normalize(), x = V(0, 0, 0).crossVectors(y, n); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, n)); };
 class Face { // 1人ぶん。jaw: あくび、eye: 目の開き
-  constructor(scene, geo, mat, k, eyes, eg, em, hg, hm) { this.k = k; this.o = new THREE.Mesh(geo, mat); this.o.morphTargetInfluences = [0, 0]; this.o.scale.setScalar(k); this.o.frustumCulled = false; this.e = eyes.map(([x, y, z, r]) => { const m = new THREE.Mesh(eg, em); m.position.set(x, y, z + .001); m.scale.setScalar(r * .995); this.o.add(m); return m; }); const hr = new THREE.Mesh(hg, hm); hr.frustumCulled = false; this.o.add(hr); scene.add(this.o); this.home = V(0, 0, 0); this.q0 = new THREE.Quaternion(); this.clear(); }
+  constructor(scene, geo, mat, k, eyes, eg, em) { this.k = k; this.o = new THREE.Mesh(geo, mat); this.o.morphTargetInfluences = [0, 0]; this.o.scale.setScalar(k); this.o.frustumCulled = false; this.e = eyes.map(([x, y, z, r]) => { const m = new THREE.Mesh(eg, em); m.position.set(x, y, z + .001); m.scale.setScalar(r * .995); this.o.add(m); return m; }); scene.add(this.o); this.home = V(0, 0, 0); this.q0 = new THREE.Quaternion(); this.clear(); }
   clear() { this.st = 'sleep'; this.t = 0; this.jaw = this.eye = this.al = this.still = this.heat = 0; }
   lie(x, y, z, yaw, g) { this.x = x; this.z = z; this.yaw = yaw; this.home.set(x, y, z); const c = V(Math.sin(yaw), 0, Math.cos(yaw)); if (g) { this.home.addScaledVector(g, LIFT * this.k); c.addScaledVector(g, -c.dot(g)).normalize(); this.n = g.clone().multiplyScalar(Math.cos(TILT)).addScaledVector(c, Math.sin(TILT)); } else this.n = UP; this.q0.copy(aim(this.n, c)); this.o.position.copy(this.home); this.o.quaternion.copy(this.q0); this.o.updateMatrixWorld(); }
   // まぶたの前の1点（世界の座標）。d は、目からの離れ
@@ -25,25 +25,8 @@ class Face { // 1人ぶん。jaw: あくび、eye: 目の開き
     const inv = this.q0.clone().invert(), v = V(0, 0, 0); for (const e of this.e) { e.visible = this.eye > .02; if (!e.visible || !look) continue; e.getWorldPosition(v); v.subVectors(look, v).normalize().applyQuaternion(inv); const m = v.y < -.3 * Math.abs(v.x) ? .50 : .62, /* まぶたに黒目が隠れない所まで */ b = v.angleTo(Z); if (b > m) { const w = V(v.x, v.y, 0).normalize(); v.set(w.x * Math.sin(m), w.y * Math.sin(m), Math.cos(m)); } e.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(Z, v), this.eye > .3 ? .3 : 1); }
   }
 }
-// 肌: 青白い若い女の人。K は頭の座標にもどす倍率。眉、くちびる、頬の赤み、生えぎわを描く
-const woman = (key, K) => skin({ tint: '1.0,.95,.93', dry: 1, side: THREE.DoubleSide, key, color: `if(part<.5){vec3 H=vR/${K.toFixed(1)};float ax=abs(H.x);
-  vec3 cl=vec3(.64,.555,.53)*(.86+.24*pl.r)*mix(.42,1.,smoothstep(.05,.8,cav));cl=mix(cl,cl*vec3(1.04,.80,.78),.55*exp(-pow((ax-.40)/.16,2.)-pow((H.y+.26)/.13,2.)));diffuseColor.rgb=mix(diffuseColor.rgb,cl,.66);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.10,.10)*(.8+.4*p2.r),.72*smoothstep(.1,.9,vI.y));
-  vec2 e=vec2((ax-.26)/.20,(H.y+.02)/.115);diffuseColor.rgb*=mix(vec3(.62,.50,.50),vec3(1.),smoothstep(.75,1.7,length(e)));
-  float u=(ax-.10)/.36,by=.165+.075*sin(clamp(u,0.,1.)*2.35)-.03*u,th=.029*(1.-.65*u)*smoothstep(0.,.12,u)*smoothstep(1.,.72,u),st=texture2D(pT,vec2(ax*9.+H.y*7.,H.y*2.2-ax*1.4)).r;
-  float br=smoothstep(th+.010,th*.35,abs(H.y-by))*step(0.,u)*step(u,1.)*smoothstep(.40,.72,st+.18);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.048,.034),br*.85);
-  float hl=H.y+.42*ax*ax+.25*max(0.,ax-.42)+.05*texture2D(pT,H.xy*1.3).g,sc=smoothstep(.53,.60,hl)*step(.0,H.y);sc=max(sc,smoothstep(.60,.70,ax-.25*H.z)*smoothstep(-.05,.2,H.y));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.036,.023,.016)*(.6+.8*st),sc);}`, rough: 'if(part>2.5)roughnessFactor=1.;' });
-// 髪: 濡れた栗色の毛束。毛先は細くほどける
-function hairMat() {
-  const m = new THREE.MeshStandardMaterial({ roughness: .5, side: THREE.DoubleSide, envMapIntensity: .7 }); m.customProgramCacheKey = () => 'hair';
-  m.onBeforeCompile = (s) => { s.uniforms.pT = { value: A.plaster }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 info;varying vec4 vI;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvI=info;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vI;uniform sampler2D pT;float hs;').replace('#include <map_fragment>', `
-      float a=vI.y,l=vI.z;hs=texture2D(pT,vec2(a*.62+vI.w*3.7,l*.10+vI.w)).r*.65+texture2D(pT,vec2(a*2.1+vI.w*1.3,l*.16)).g*.5;
-      float eg=1.-abs(a*2.-1.);if(eg<.10+.55*smoothstep(.62,1.,l)*(1.3-hs)+.9*smoothstep(.10,.0,l)*(1.25-hs)||eg*2.2+hs<.55+.5*smoothstep(.8,1.,l))discard;
-      diffuseColor.rgb=mix(vec3(.020,.013,.010),vec3(.115,.070,.042),smoothstep(.45,.95,hs))*vI.x*(.75+.5*vI.w);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.75,.50,smoothstep(.5,.9,hs));').replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); };
-  return m;
-}
+// 肌: ほかのステージの顔と同じ、素の肌。眉、まつげ、髪、くちびるの色などの飾りは、いっさいつけない（話が通じそうに見えてしまう）
+const bare = () => skin({ tint: '.95,.90,.88', dry: 1, side: THREE.DoubleSide, key: 'hill' });
 // 寝ている顔の上面の高さ。歩ける地形にする
 function relief(P, F) {
   const R = 1.6, n = 230, h = new Float32Array(n * n).fill(-9), at = (v) => (v / R * .5 + .5) * n;
@@ -57,12 +40,12 @@ export class Hill {
   constructor(scene, cam, low) {
     this.scene = scene; this.cam = cam; const [cx, cz] = FIELDS[4].at, r = rng(23), eg = new THREE.SphereGeometry(1, 40, 28), em = eyeMat(); this.c = V(cx, 0, cz); this.yaw = .5; this.gy = height(cx, cz) - 4.2; const cs = Math.cos(this.yaw), sn = Math.sin(this.yaw);
     this.loc = (x, z) => { const a = x - cx, b = z - cz; return [a * cs - b * sn, a * sn + b * cs]; }; this.wor = (x, z) => [cx + x * cs + z * sn, cz - x * sn + z * cs];
-    const geo = (name, k) => { const g = rawHead(name); g.setAttribute('rest', new THREE.BufferAttribute(g.attributes.position.array.map((v) => v * k), 3)); return g; }, G = geo('big', 5), g = this.g1 = geo('tiny', 1.5), hair = (name) => { const c = A.crowd[name], h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(c.P, 3)); h.setAttribute('normal', new THREE.BufferAttribute(c.N, 3)); h.setAttribute('info', new THREE.BufferAttribute(c.I, 4, true)); h.setIndex(new THREE.BufferAttribute(c.F, 1)); return h; }, hm = hairMat(), hb = hair('bighair'), ht = hair('tinyhair'), top = relief(A.crowd.big.P, A.crowd.big.F), bm = woman('hillB', 5), sm = woman('hillS', 1.5);
-    this.big = new Face(scene, G, bm, S, A.hillEyes.big, eg, em, hb, hm); this.big.lie(cx, this.gy - CUT * S, cz, this.yaw); RISE.f = (x, z) => { const [a, b] = this.loc(x, z); return (top(a / S, b / S) - CUT) * S + this.gy; };
+    const geo = (name, k) => { const g = rawHead(name); g.setAttribute('rest', new THREE.BufferAttribute(g.attributes.position.array.map((v) => v * k), 3)); return g; }, G = geo('big', 5), g = this.g1 = geo('tiny', 1.5), top = relief(A.crowd.big.P, A.crowd.big.F), bm = bare(), sm = bare();
+    this.big = new Face(scene, G, bm, S, A.hillEyes.big, eg, em); this.big.lie(cx, this.gy - CUT * S, cz, this.yaw); RISE.f = (x, z) => { const [a, b] = this.loc(x, z); return (top(a / S, b / S) - CUT) * S + this.gy; };
     { const [x, z] = this.wor(0, -LIP[1] * S); this.lip = V(x, this.gy + (LIP[2] - CUT) * S, z); }
     { const [x, z] = this.wor(38, 5); this.start = V(x, 0, z); this.yaw0 = Math.atan2(x - cx, z - cz); } block(this.start.x, this.start.z, 1.5, true);
-    this.g2 = geo('big', 1.5); this.l = []; for (let i = 0; i < 6000 && this.l.length < MAX; i++) { const a = r() * 6.283, d = 19 + r() * 21, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, [u, v] = this.loc(x, z); if ((u / 19) ** 2 + (v / 27) ** 2 < 1 || Math.hypot(x - this.start.x, z - this.start.z) < 9 || this.l.some((o) => Math.hypot(o.x - x, o.z - z) < 8.6) || !clearAt(x, z, 1.5)) continue; if (STUMPS.some((o) => Math.hypot(o.x - x, o.z - z) < 4)) continue; const f = new Face(scene, g, sm, s, A.hillEyes.tiny, eg, em, ht, hm), e = 1.6, n = V(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(), w = Math.atan2(x - cx, z - cz) + (r() - .5) * 1.5; /* 丘へ登ってくる人のほうを、だいたい向いている */ f.lie(x, height(x, z), z, w, n); this.l.push(f); for (const k of [-1.1, .2, 1.5]) block(x + Math.sin(w) * k, z + Math.cos(w) * k, 1.45); }
-    this.spare = new Face(scene, g, sm, s, A.hillEyes.tiny, eg, em, ht, hm); this.spare.lie(cx, -20, cz, 0, UP);
+    this.g2 = geo('big', 1.5); this.l = []; for (let i = 0; i < 6000 && this.l.length < MAX; i++) { const a = r() * 6.283, d = 19 + r() * 21, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, [u, v] = this.loc(x, z); if ((u / 19) ** 2 + (v / 27) ** 2 < 1 || Math.hypot(x - this.start.x, z - this.start.z) < 9 || this.l.some((o) => Math.hypot(o.x - x, o.z - z) < 8.6) || !clearAt(x, z, 1.5)) continue; if (STUMPS.some((o) => Math.hypot(o.x - x, o.z - z) < 4)) continue; const f = new Face(scene, g, sm, s, A.hillEyes.tiny, eg, em), e = 1.6, n = V(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(), w = Math.atan2(x - cx, z - cz) + (r() - .5) * 1.5; /* 丘へ登ってくる人のほうを、だいたい向いている */ f.lie(x, height(x, z), z, w, n); this.l.push(f); for (const k of [-1.1, .2, 1.5]) block(x + Math.sin(w) * k, z + Math.cos(w) * k, 1.45); }
+    this.spare = new Face(scene, g, sm, s, A.hillEyes.tiny, eg, em); this.spare.lie(cx, -20, cz, 0, UP);
     // 口の奥の明かり。閉じていても、くちびるのすき間からもれる
     this.glow = new THREE.PointLight(0xff8a3c, 0, 26, 1.1); scene.add(this.glow); this.core = new THREE.Mesh(new THREE.SphereGeometry(.17, 20, 14).scale(1.2, .8, .5), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.15, .42), fog: false })); this.core.position.set(0, -.60, .30); this.big.o.add(this.core);
     { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,150,60,1)'); q.addColorStop(.35, 'rgba(255,110,35,.35)'); q.addColorStop(1, 'rgba(255,90,20,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true })); this.halo.scale.set(13, 9, 1); this.halo.position.copy(this.lip).add(V(0, 1.2, 0)); scene.add(this.halo); }
