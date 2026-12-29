@@ -7,7 +7,7 @@ import { snd } from './sound.js';
 // ステージ2: ひまわり畑。花のふりをした頭が生えていて、みな、ひときわ大きな頭を太陽だと思って見ている。
 // 大きな頭には、首から張り出した葉をのぼって届く。もぐと下に落ち、それは自分に同化し、次の太陽にされる。30秒で咲いてしまう。
 // 首のない人は、もぐ前は首を取りに来る敵。もいだあとは、太陽を引き取ってくれる唯一の相手。
-export const BLOOM = 30, GRAB = 1.5; const WEAR = 1.42, WALK = 5, HALT = 1.2, EASE = 5; // もいだ頭をかぶる瞬間 / 首のない人が歩く・止まる秒数 / ふりきったあと気づかれない秒数
+export const BLOOM = 30, GRAB = 1.5; const WALK = 5, HALT = 1.2, EASE = 5; // 首のない人が歩く・止まる秒数 / ふりきったあと気づかれない秒数
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = THREE.Quaternion, clamp = THREE.MathUtils.clamp, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const HM = .24, UPP = V(0, .12, -.88), LAP = V(0, -.09, -.80); // 手に持った頭の大きさ、掲げる所、胸の前（カメラから見た位置）
 const HS = .4, NT = 1.95, JOINT = [0, .86, .5]; // 頭の大きさ、首の先の高さ、首から頭の中心まで
@@ -33,7 +33,7 @@ export class Sun {
     // カメラにつく物: もいだ花、つかむ手、視界のふちの花びら
     this.held = new THREE.Group(); { const h = this.hf = new THREE.Mesh(this.gf.geometry, this.gm); h.frustumCulled = false; this.held.add(h); this.ember = new THREE.Mesh(this.core.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff })); this.ember.position.copy(this.core.position); this.ember.scale.setScalar(1.35); h.add(this.ember); } cam.add(this.held); // 大きな頭そのもの
     this.hands = [-1, 1].map((s) => { const g = new THREE.Group(), h = new THREE.Mesh(this.man.hg, this.man.hm); g.add(h); g.scale.set(s, 1, 1); cam.add(g); return g; });
-    { const b = new Build(); b.add(new THREE.CylinderGeometry(.066, .100, .9, 20, 10, true).translate(.008, -.555, .004), 0x4a4640); const g = b.done(), m = tri(A.cloth, A.cloth_n, 5.2, { side: THREE.DoubleSide, dirt: .5, bump: .8 }); this.cuffs = this.hands.map((h) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; h.add(o); return o; }); } // 自分の手のときの、そで
+    { const b = new Build(); b.add(new THREE.CylinderGeometry(.066, .084, .9, 24, 10, true).translate(.008, -.625, .004), 0x4a4640); const g = b.done(), m = tri(A.cloth, A.cloth_n, 5.2, { side: THREE.DoubleSide, dirt: .5, bump: .8 }); this.cuffs = this.hands.map((h) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; h.add(o); return o; }); } // 自分の手のときの、そで
     { this.rN = 40; this.ring = new THREE.InstancedMesh(flap(), tri(A.plaster, A.plaster_n, 1.6, { rough: .75, bump: .9, dirt: .25, side: THREE.DoubleSide }), this.rN); this.ring.frustumCulled = false; cam.add(this.ring); this.rj = Array.from({ length: this.rN }, () => [q(), q(), q()]); }
     this.reset();
   }
@@ -41,7 +41,9 @@ export class Sun {
   get mum() { return this.state === 'hunt' && !this.on && !this.hi && (this.gap < 7 || this.ph > 0); }
   get chased() { return !this.on && ['hunt', 'grab'].includes(this.state); }
   // もいだ頭を両手で持っている
-  get busy() { return !!this.tear || this.on && this.age < WEAR + .3; }
+  get busy() { return !!this.tear || this.on && this.age < this.wear + .2; }
+  // もいだ頭に食われて、真っ暗になる瞬間（始まってからの秒数）
+  get wear() { return this.calm ? 2.3 : .78; }
   get age() { return this.on ? this.t - this.t0 : 0; }
   // 0〜1: どれだけ太陽になったか
   get k() { return this.on && !this.given ? clamp(this.age / BLOOM, 0, 1) : 0; }
@@ -73,25 +75,25 @@ export class Sun {
     if (this.air || p.y > g + .5) { this.air = true; this.vy -= 9.8 * dt; p.y += this.vy * dt; if (p.y <= g) { p.y = g; if (this.vy < -4) { snd.thud(0, game.calm ? .3 : .7, false); this.noise(p.x, p.z, P); } this.air = false; this.vy = 0; } return; }
     p.y = damp(p.y, g, 10, dt); if (near(this.leaves[0], 1.7)) { this.push += dt; if (this.push > .22) this.climb(0, P); } else this.push = 0;
   }
-  // 首をねじ切る → 両手で掲げる → 暗転 → 下で、その頭を持っている
+  // 首をねじ切る → 両手で掲げる → 暗転 → 下で、その頭を持っている → 頭が食いついてくる
   torn(dt, P, game) {
-    const q = this.tear, C = game.calm, t = q.t += dt, A = C ? 1.4 : 1.1, B = A + (C ? 3 : 2.5), E = B + .45, Z = E + (C ? 2.2 : 1.7), turn = (y, p, k) => { k = 1 - Math.exp(-k * dt); P.yaw += ang(y - P.yaw) * k; P.pitch += (p - P.pitch) * k; };
+    const q = this.tear, C = game.calm, t = q.t += dt, A = C ? 1.4 : 1.1, B = A + (C ? 3 : 2.5), E = B + .45, Z = E + (C ? 1.9 : 1.5), turn = (y, p, k) => { k = 1 - Math.exp(-k * dt); P.yaw += ang(y - P.yaw) * k; P.pitch += (p - P.pitch) * k; };
     if (t < A) { const u = t / A, h = this.gf.getWorldPosition(V()); this.gm.u.value = u; this.tug = Math.sin(t * (C ? 5 : 17)) * .16 * u; turn(Math.atan2(P.pos.x - h.x, P.pos.z - h.z), Math.atan2(h.y - .7 - P.pos.y, Math.hypot(h.x - P.pos.x, h.z - P.pos.z)), 5); if (!C) game.punch = Math.max(game.punch, .35 * u); }
     else if (!q.off) { q.off = true; this.tug = 0; if (!C) { game.punch = .6; navigator.vibrate?.(60); } snd.creak(0, .5); this.gf.updateWorldMatrix(true, false); this.cam.updateMatrixWorld(); const m = this.cam.matrixWorld.clone().invert().multiply(this.gf.matrixWorld); q.p = V(); q.r = new Q(); q.s = V(); m.decompose(q.p, q.r, q.s); this.gh.visible = false; }
     if (q.off && !q.down) { // もいだ頭が手におさまり、両手で高く掲げる。口の光が消えて、真っ暗になる
-      const u = ease((t - A) / (C ? 1.1 : .8)), w = ease((t - A - .35) / .7); turn(P.yaw, .42, 3); this.held.position.copy(q.p).lerp(UPP, u); this.held.position.y += .012 * Math.sin(t * 2.1) * u; this.held.quaternion.copy(q.r).slerp(new Q().setFromEuler(new THREE.Euler(.30, 0, .03 * Math.sin(t * 1.3))), u); this.held.scale.setScalar(q.s.x + (HM - q.s.x) * u); q.L = 1 - ease((t - B + .9) / .7); this.grip(w, -.05 - .5 * (1 - w)); }
+      const u = ease((t - A) / (C ? 1.1 : .8)), w = ease((t - A - .35) / .7); turn(P.yaw, .42, 3); this.held.position.copy(q.p).lerp(UPP, u); this.held.position.y += .012 * Math.sin(t * 2.1) * u; this.held.quaternion.copy(q.r).slerp(new Q().setFromEuler(new THREE.Euler(.30, 0, .03 * Math.sin(t * 1.3))), u); this.held.scale.setScalar(q.s.x + (HM - q.s.x) * u); q.L = 1 - ease((t - B + .9) / .7); this.grip(w); }
     this.dark = q.down ? 1 - ease((t - E) / .5) : ease((t - B + .25) / .25);
     if (t >= E && !q.down) { q.down = true; q.L = 0; this.stand = -1; const a = this.gy, p = P.pos; p.set(this.g0.x + Math.sin(a) * 3.6, 0, this.g0.z + Math.cos(a) * 3.6); p.y = height(p.x, p.z) + 1.6; P.yaw = a + Math.PI; P.pitch = -.12; snd.thud(0, C ? .25 : .8, false);
       // 太陽を見失って、みな、あらぬほうを向いている。首のない人は少し離れたところ
       this.l.forEach((f) => { f.wait = 99; f.yaw = Math.atan2(f.x - p.x, f.z - p.z) + (f.w - .5) * 1.6; }); const b = a + (Math.random() < .5 ? 1 : -1) * (.7 + Math.random() * .8), d = 23.5 + Math.random() * 2.5; this.man.pos.set(p.x + Math.sin(b) * d, 0, p.z + Math.cos(b) * d); this.man.yaw = b + Math.PI; }
-    if (q.down) { this.held.position.copy(LAP); this.held.position.y += .008 * Math.sin(t * 2.1); this.held.scale.setScalar(HM); this.held.rotation.set(-.42, 0, 0); this.grip(1, -.05); }
+    if (q.down) { this.held.position.copy(LAP); this.held.position.y += .008 * Math.sin(t * 2.1); this.held.scale.setScalar(HM); this.held.rotation.set(-.42, 0, 0); this.grip(1); }
     if (t >= Z) { this.tear = null; this.dark = 0; game.go(); this.begin(P, game); }
   }
-  // 自分の両手で、頭を左右からはさんで持つ
-  grip(w, dy) { const h = this.held, k = h.scale.x / HM; this.hands.forEach((o, i) => { const q = i ? 1 : -1; o.visible = w > .01; this.cuffs[i].visible = true; o.position.set(h.position.x + q * (.168 * k + .12 * (1 - w)), h.position.y + dy, h.position.z + .05); o.rotation.set(-.16, q * -1.35, q * .10, 'YXZ'); }); }
+  // 自分の両手で、頭を左右からはさんで持つ。腕は、手前（画面の下のすみの外にある肩）から前へのびる。w: 0 は手を引いたところ
+  grip(w) { const h = this.held, k = h.scale.x / HM; this.hands.forEach((o, i) => { const q = i ? 1 : -1, z = V(-q, 0, .12), y = V(), x = V(), sh = V(q * .50, -.44, -.02); o.visible = w > .01; this.cuffs[i].visible = true; o.position.set(h.position.x + q * .162 * k, h.position.y - .03 * k, h.position.z + .10 * k).lerp(sh, .6 * (1 - w)); y.copy(o.position).sub(sh).normalize(); z.addScaledVector(y, -z.dot(y)).normalize(); x.crossVectors(y, z); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }); }
   // ここから30秒
   begin(P, game) {
-    this.on = true; this.t0 = this.t; const C = game.calm; this.l.forEach((o) => { o.d = Math.hypot(o.x - P.pos.x, o.z - P.pos.z); o.wait = C ? o.d * .05 + o.w * .8 : 99; }); this.late = C ? .3 : WEAR + .1; this.snap = !C; this.pace = clamp((this.dist(P) - 4) / 32, .5, 1.9); this.state = 'come'; this.st = 0;
+    this.on = true; this.bit = false; this.t0 = this.t; const C = game.calm; this.calm = C; this.l.forEach((o) => { o.d = Math.hypot(o.x - P.pos.x, o.z - P.pos.z); o.wait = C ? this.wear + o.d * .05 + o.w * .8 : 99; }); this.late = this.wear + .1; this.snap = !C; this.pace = clamp((this.dist(P) - 4) / 32, .5, 1.9); this.state = 'come'; this.st = 0;
   }
   noise(x, z, P) { if (this.on || this.tear || this.dim > 0 || this.state === 'grab') return; const m = this.man.pos; if (Math.hypot(m.x - x, m.z - z) < 26 && !(this.state === 'hunt' && this.dist(P) < 5)) { this.state = 'seek'; this.goal = V(x, 0, z); this.st = 0; } }
   // 投げた物が当たったか。首のない人、大きな頭、そこら辺の頭
@@ -107,7 +109,7 @@ export class Sun {
     this.t += dt; this.st += dt; if (this.tear) this.torn(dt, P, game); this.calm = game.calm; const m = this.man, C = game.calm, D = this.dist(P), pan = game.pan(m.pos.x, m.pos.z); this.want = 0; this.stun = Math.max(0, (this.stun || 0) - dt);
     this.gap = D; this.ease = Math.max(0, this.ease - dt);
     // びっくりあり: 頭をかぶって目の前が真っ暗になった、その一瞬で、全部の頭がこちらを向いている
-    if (this.snap && this.age >= WEAR) { this.snap = false; this.l.forEach((f) => { f.wait = 0; f.yaw = Math.atan2(P.pos.x - f.x, P.pos.z - f.z) + f.jy * .25; }); }
+    if (this.snap && this.age >= this.wear) { this.snap = false; this.l.forEach((f) => { f.wait = 0; f.yaw = Math.atan2(P.pos.x - f.x, P.pos.z - f.z) + f.jy * .25; }); }
     // 花が、いっせいにこちらを見る
     if ((this.on || this.dim > 0) && this.late > 0 && (this.late -= dt) <= 0) { if (!C) { game.punch = 1; navigator.vibrate?.([40, 30, 160]); } }
     this.woke = this.woke.filter((f) => { if (f.due > 0) { f.due -= dt; return true; } const n = f.awake; f.awake -= dt; return f.awake > 0; });
@@ -146,11 +148,12 @@ export class Sun {
     if (this.given) { const u = ease((s - T - .2) / 1); m.bloom.position.set(.02 * u, 2.4 + .62 * u, .1 + .5 * (1 - u)); this.aim.set(m.pos.x, m.g.position.y + 3.5, m.pos.z); if (s > T + 1.1 && !this.rang) { this.rang = true; } this.mm.u.value = clamp((s - T - 1) / 2.6, 0, 1); if (s > T + 4) this.done = 'clear'; }
   }
   fx(dt, t, P, game) { // 同化の見え方。数字は出さない
-    const a = this.age, h = this.held; this.shut = this.on && !this.given ? 1 - clamp((Math.abs(a - WEAR) - (this.calm ? 0 : .05)) / .16, 0, 1) : this.dark; const wear = this.on && !this.given && a < WEAR + .1; h.visible = !!this.tear?.off || wear; this.ember.material.color.setRGB(7, 4.2, 1.5).multiplyScalar(this.tear?.L ?? 0).addScalar(.004); /* 消えたあとは、まっ暗な口の中 */ this.hf.morphTargetInfluences[0] = 1.1 + .05 * Math.sin(t * 1.9);
-    if (wear) { // 頭を裏返して頭上へ上げ、すっぽりかぶる
-      const u = ease(a / .75), v = ease((a - .75) / (WEAR - .75)); h.position.set(0, LAP.y + (.40 - LAP.y) * u - .36 * v, LAP.z + (-.52 - LAP.z) * u + .42 * v); h.rotation.set(-.42 * (1 - u) + .5 * u * (1 - v), Math.PI * ease(a / .6), 0); h.scale.setScalar(HM * (1 + .5 * v)); this.grip(1, -.05 - .04 * v); }
+    const a = this.age, h = this.held; this.shut = this.on && !this.given ? 1 - clamp((Math.abs(a - this.wear) - (this.calm ? .1 : .2)) / (this.calm ? .3 : .05), 0, 1) : this.dark; const eat = this.on && !this.given && a < this.wear; h.visible = !!this.tear?.off || eat; this.ember.material.color.setRGB(7, 4.2, 1.5).multiplyScalar(this.tear?.L ?? 0).addScalar(.004); /* 消えたあとは、まっ暗な口の中 */ this.hf.morphTargetInfluences[0] = 1.0 + .05 * Math.sin(t * 1.9);
+    if (eat) { // 手の中の頭が、いきなり口を開けて、頭から丸のみにしてくる。びっくりなしでは、ゆっくり
+      const C = this.calm, o = C ? ease(a / 1.1) : 1 - Math.exp(-a * 22), u = C ? ease((a - .7) / 1.5) : clamp((a - .24) / .30, 0, 1) ** 2, k = HM * (1 + .9 * u), e = new THREE.Euler(-.42 + .30 * o + .12 * u, 0, C ? 0 : .09 * Math.sin(a * 60) * o * (1 - u)); this.hf.morphTargetInfluences[0] = 1.0 + .85 * o; h.scale.setScalar(k); h.rotation.copy(e);
+      const m = this.core.position, from = m.clone().multiplyScalar(HM).applyEuler(new THREE.Euler(-.42, 0, 0)).add(LAP); from.y += .10 * o; /* 口のまんなかが、先に目の高さへ上がり、目の前へ来る */ const v = 1 - (1 - u) ** 5; h.position.set(from.x * (1 - v), from.y * (1 - v) - .01 * v, from.z + (-.27 - from.z) * u).sub(m.clone().multiplyScalar(k).applyEuler(e)); this.grip(1); if (!C && a > .02 && !this.bit) { this.bit = true; game.jolt(1.1); } }
     else if (!this.tear && this.state !== 'grab') this.hands.forEach((o) => { o.visible = false; });
-    this.glare = damp(this.glare, this.given ? 0 : this.k, this.given ? 3.5 : 4, dt); const c = this.cam, g = this.glare, R = this.ring; R.visible = this.on && g > .005 && a > 1.45; if (!R.visible) return;
+    this.glare = damp(this.glare, this.given ? 0 : this.k, this.given ? 3.5 : 4, dt); const c = this.cam, g = this.glare, R = this.ring; R.visible = this.on && g > .005 && a > this.wear; if (!R.visible) return;
     const H = Math.tan(c.fov * Math.PI / 360) * .36, W = H * c.aspect, M = new THREE.Matrix4(), q = new Q(), e = new THREE.Euler(), s = V(), p = V(), n = Math.min(W, H), gr = clamp((a - 1.4) * 1.5, 0, 1), fall = this.given ? ease((this.st - GRAB) / .8) : 0;
     for (let i = 0; i < this.rN; i++) { const [j, l, w] = this.rj[i], an = i * 2.39996 + j * .3, ca = Math.cos(an), sa = Math.sin(an), L = n * (.12 + g * .3 + 1.0 * Math.max(0, g - .42) * (1 + .5 * W / H * Math.abs(ca))) * (.75 + .5 * l) * gr, sq = Math.max(Math.abs(ca), Math.abs(sa)), bx = ca / sq * W * 1.05, by = sa / sq * H * 1.05; p.set(bx, by - fall * (.3 + j * .4), -.36 - i * .0006); e.set(.12 * Math.sin(t * 1.1 + i) - .12, 0, Math.atan2(-bx * -1, -by) + .3 * (w - .5) + .04 * Math.sin(t * .9 + i * 2) + fall * (w - .5) * 4); s.set(n * (.55 + .4 * w) * (.5 + g), L, n * .5); M.compose(p, q.setFromEuler(e), s); R.setMatrixAt(i, M); }
     R.instanceMatrix.needsUpdate = true;
