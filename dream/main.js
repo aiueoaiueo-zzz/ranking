@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loadAll } from './assets.js';
-import { Land, FIELDS, STAGE, ORDER, HEADS, setStage, height, pathDist, collide, clearAt, rng, LOOP } from './land.js';
+import { Land, FIELDS, STAGE, ORDER, HEADS, setStage, height, pathDist, collide, clearAt, rng, LOOP, SITE, edge } from './land.js';
 import { Sleeper, setup, assign, RANGE } from './hang.js';
 import { Blaze } from './blaze.js';
 import { Things } from './things.js';
@@ -40,7 +40,7 @@ const game = {
   // 食われる。風で火は消える。真っ暗になるまでに火をつければ助かる。ただし、森の木を燃やしたあとは、火花しか出ず、助からない
   swallow(h) { eater = h; mode = 'mouth'; used = false; doomed = !!blaze?.on; spark = -9; things.lit = false; mouth.enter(cam); },
 };
-function home(spat) { game.mx = null; press = null; game.stare = 0; game.next = 25 + Math.random() * 25; P.pos.copy(start); P.yaw = yaw0; P.pitch = .03; vx = vz = 0; frozen = false; eater = game.taken = gaze = null; aimed = false; warm = 0; blaze?.reset(); if (field) { field.reset(); } else { heads.forEach((h) => h.reset()); guard.away = true; guard.state = 'still'; mouth.leave(); } things.reset(); field?.lay?.(things); if (trail) { if (spat) trail.spit(); else trail.reset(); if (trail.start) { P.pos.copy(trail.start); P.pos.y = height(P.pos.x, P.pos.z) + 1.6; P.yaw = trail.yaw; } else P.yaw += .2; /* 家の明かりのほう */ } post.u.sun.value = 0; black = 1; dread = 0; land.snap = true; land.tick = 0; mode = 'play'; }
+function home(spat) { game.mx = null; press = null; game.stare = 0; game.next = 25 + Math.random() * 25; P.pos.copy(start); P.yaw = yaw0; P.pitch = .03; vx = vz = 0; frozen = false; eater = game.taken = gaze = null; aimed = false; warm = 0; blaze?.reset(); if (field) { field.reset(); } else { heads.forEach((h) => h.reset()); guard.away = true; guard.state = 'still'; mouth.leave(); } things.reset(); field?.lay?.(things); if (trail) { if (spat) trail.spit(); else trail.reset(); if (trail.start) { P.pos.copy(trail.start); P.pos.y = height(P.pos.x, P.pos.z) + 1.6; P.yaw = trail.yaw; } } post.u.sun.value = 0; black = 1; dread = 0; land.snap = true; land.tick = 0; mode = 'play'; }
 // さわる・使う。さわれる物かどうかは、表示しない
 const ray = new THREE.Raycaster();
 function touchAt(x, y, second) {
@@ -155,11 +155,11 @@ function build(k) {
 function forest() {
   setup(scene, touch ? 3 : 7, touch); blaze = new Blaze(scene);
   const q = rng(32); heads = HEADS.map((o, i) => new Sleeper(scene, i, o.x, o.z, Math.atan2(o.x - o.tx, o.z - o.tz) + (q() - .5) * 1.6, 3.95 + q() * .7)); guard = new Sleeper(scene, heads.length, FX, FZ, 0, 4); guard.guard = guard.away = true; heads.push(guard);
-  { let b = 1e9; for (let i = 0; i < 6000; i++) { const a = q() * 6.28, d = 20 + q() * 20, x = FX + Math.sin(a) * d, z = FZ + Math.cos(a) * d, near = Math.min(...HEADS.map((h) => Math.hypot(h.x - x, h.z - z))); if (pathDist(x, z) > .9 || near < 4.5) continue; const c = Math.atan2(x - FX, z - FZ); for (let k = -6; k <= 6; k++) { const y = c + k * .12; let e = Math.abs(k) * .12 + Math.max(0, 9 - near) * .15 + Math.abs(d - 32) * .03; for (const s of [3, 6, 9, 12, 15]) e += pathDist(x - Math.sin(y) * s, z - Math.cos(y) * s) * .4; if (e < b) { b = e; start.set(x, height(x, z) + 1.6, z); yaw0 = y; } } } }
+  start.set(SITE.start.x, height(SITE.start.x, SITE.start.z) + 1.6, SITE.start.z); yaw0 = 0; // 正面の奥に、家の明かり
   mouth = new Mouth(scene); title = heads.findIndex((h, i) => !h.guard && [3, 5, 7].every((d) => clearAt(h.home.x + (h.home.x - HEADS[i].tx) / 3.4 * d, h.home.z + (h.home.z - HEADS[i].tz) / 3.4 * d, .8))); if (title < 0) title = 0;
 }
 const first = (() => { const u = new URLSearchParams(location.search).get('s'); const pick = (v) => Math.min(ORDER.length - 1, Math.max(0, v | 0)); if (u) return pick(u - 1); try { return pick(localStorage.getItem('wasuremono.stage')); } catch { return 0; } })();
 loadAll((p) => { $('#go').textContent = `${Math.round(p * 100)}%`; }).then(() => new Promise((q) => setTimeout(q, 20))).then(() => {
   build(first);
-  mode = 'title'; land.snap = true; window.dbg = { P, V, get scene() { return scene; }, get heads() { return heads; }, get guard() { return guard; }, get things() { return things; }, get mouth() { return mouth; }, get land() { return land; }, get sun() { return field; }, get blaze() { return blaze; }, get trail() { return trail; }, get press() { return press; }, set press(v) { press = v; }, build, game, step, draw, post, cam, home, keys, snd, FIELDS, STAGE, ORDER, height, r, start, touchAt, get yaw0() { return yaw0; }, get frozen() { return frozen; }, get used() { return used; }, tp(x, z, yaw = 0, pitch = 0) { P.pos.set(x, height(x, z) + 1.6, z); P.yaw = yaw; P.pitch = pitch; land.snap = true; land.tick = 0; }, get mode() { return mode; }, set mode(v) { mode = v; }, get black() { return black; }, set black(v) { black = v; }, set dread(v) { dread = v; }, info: () => r.info.render }; $('#go').disabled = $('#go2').disabled = false; $('#go').textContent = 'びっくりあり'; $('#go2').hidden = false; requestAnimationFrame(frame);
+  mode = 'title'; land.snap = true; window.dbg = { P, V, get scene() { return scene; }, get heads() { return heads; }, get guard() { return guard; }, get things() { return things; }, get mouth() { return mouth; }, get land() { return land; }, get sun() { return field; }, get blaze() { return blaze; }, get trail() { return trail; }, get press() { return press; }, set press(v) { press = v; }, build, game, step, draw, post, cam, home, keys, snd, FIELDS, STAGE, ORDER, height, edge, r, start, touchAt, get yaw0() { return yaw0; }, get frozen() { return frozen; }, get used() { return used; }, tp(x, z, yaw = 0, pitch = 0) { P.pos.set(x, height(x, z) + 1.6, z); P.yaw = yaw; P.pitch = pitch; land.snap = true; land.tick = 0; }, get mode() { return mode; }, set mode(v) { mode = v; }, get black() { return black; }, set black(v) { black = v; }, set dread(v) { dread = v; }, info: () => r.info.render }; $('#go').disabled = $('#go2').disabled = false; $('#go').textContent = 'びっくりあり'; $('#go2').hidden = false; requestAnimationFrame(frame);
 }).catch((e) => { console.error(e); $('#go').textContent = '読み込めませんでした。再読み込みしてください'; });
