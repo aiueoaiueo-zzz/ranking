@@ -29,7 +29,7 @@ export class Things {
   hand(dt, t, bob) { // 手元の見た目と、火の残り
     const c = this.cam, w = Math.min(.21, .17 * c.aspect + .02), y = Math.sin(bob * 3.7) * .004; if (this.lighter) { const l = this.lighter, u = this.lit ? .03 : 0; l.g.scale.setScalar(1); l.g.position.set(-w, -.185 + u + y, -.42); l.g.rotation.set(.1, .5, -.12); if (this.lit && (l.fuel -= this.endless ? 0 : dt) <= 0) this.lit = false; }
     for (const o of [this.lighter, this.held]) if (o) o.g.visible = !this.busy; // 両手がふさがっているとき
-    if (this.held) { const o = this.held; o.g.scale.setScalar(.8); o.g.position.set(w, -.17 - y, -.46); o.g.rotation.set(.3, .4, .2); } const f = 1 + .12 * Math.sin(t * 23) + .08 * Math.sin(t * 41); this.fire.visible = this.lit && !this.busy; if (this.lit) { this.fire.position.set(-w + .003, -.085 + y, -.42); this.fire.scale.set(.026, .056 * f, 1); } this.glow.intensity = this.lit ? 1.1 * f : 0;
+    if (this.held) { const o = this.held; o.g.scale.setScalar(.8); o.g.position.set(w, -.17 - y, -.46); o.g.rotation.set(.3, .4, .2); } const f = 1 + .12 * Math.sin(t * 23) + .08 * Math.sin(t * 41); this.fire.visible = this.lit && !this.busy; if (this.lit) { this.fire.position.set(-w + .003, -.085 + y, -.42); this.fire.scale.set(.026, .056 * f, 1); } this.glow.intensity = this.lit ? 1.1 * f * (this.gk || 1) : 0;
   }
   update(dt, t, P, game, bob) {
     this.hand(dt, t, bob);
