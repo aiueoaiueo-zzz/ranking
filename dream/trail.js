@@ -80,7 +80,7 @@ export class Trail {
     const c = TAKE.indexOf(k); if (c > this.cp) { this.cp = c; this.own = !!this.things.lighter; }
   }
   // 日の暮れぐあい。はじめは夕ぐれで、進むほど暗い
-  dusk() { return this.dawn ? this.night : this.n < 2 ? .42 + .2 * Math.min(1, this.t / 60) : this.n < 4 ? .70 : this.n === 4 ? (this.out ? .95 : .74) : this.n < 8 ? .90 : .84; }
+  dusk() { return this.dawn ? this.night : (this.low ? .88 : 1) * (this.n < 2 ? .84 + .06 * Math.min(1, this.t / 60) : this.n < 4 ? .92 : this.n === 4 ? (this.out ? 1.02 : .94) : this.n < 8 ? 1 : .96); /* スマホの画面では暗くしずむので、少しだけ明るく */ }
   sway(v) { for (const h of this.heads) { h.wv.x += (Math.random() - .5) * v; h.wv.z += (Math.random() < .5 ? 1 : -1) * v * (.6 + Math.random() * .6); } }
   // いま、視線の先にあるもの
   aim(R) {
