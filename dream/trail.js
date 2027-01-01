@@ -67,7 +67,7 @@ export class Trail {
   // 死んだときと、始めるとき
   reset() {
     const c = this.n = this.cp, W = this.things; for (const h of this.heads) { h.isOpen = false; if (h.cast) { h.pose = null; h.home.copy(h.far); h.base.copy(h.b0); h.q0.copy(h.r0); h.reset(); } }
-    this.big.pose = { blink: 1, jaw: 1.2, look: false }; this.plug.pose = { blink: 1, jaw: 0, look: false }; for (const k of this.cord) k.s = c >= 4 ? 1 : 0; for (const b of this.bar) b.off = c >= 4; this.pb.off = c >= 6; this.open = c >= 3 ? 1 : 0; this.up = false; this.tun = null; this.run = 0; this.slash = 0; this.shake = 0; this.seenT = this.act = 0; this.eye = 0; this.next = 9; this.look = null; this.lean.set(0, 0, 0); this.dark = 0; this.snore = 0; this.t = 0; this.gone = false; this.flash = 0; if (this.ghost) this.shadow(this.ghost, 1); this.ghost = null; this.mouth.day = false; this.retch = c === 6 ? 2.4 : 0;
+    this.big.pose = { blink: 1, jaw: 1.2, look: false }; this.plug.pose = { blink: 1, jaw: 0, look: false }; for (const k of this.cord) k.s = c >= 4 ? 1 : 0; for (const b of this.bar) b.off = c >= 4; this.pb.off = c >= 6; this.open = c >= 3 ? 1 : 0; this.up = false; this.tun = null; this.run = 0; this.slash = 0; this.shake = 0; this.seenT = this.act = 0; this.eye = 0; this.next = 9; this.look = null; this.lean.set(0, 0, 0); this.dark = 0; this.snore = 0; this.t = 0; this.gone = false; this.flash = 0; if (this.ghost) this.shadow(this.ghost, 0); this.ghost = null; this.mouth.day = false; this.retch = c === 6 ? 2.4 : 0;
     for (const o of W.l) if (o.kind === 'lighter') { o.g.removeFromParent(); o.st = 'none'; } W.lit = false; W.lighter = null; const l = this.light = W.l.find((o) => o.kind === 'lighter'), pick = (a) => a[Math.random() * a.length | 0];
     // 鍵は、毎回ちがう切り株の上。ライターは、大木のまわりの切り株のどれか
     const k = this.spot = pick(STUMPS.filter((o) => !o.d && Math.hypot(o.x - SITE.start.x, o.z - SITE.start.z) > 15)), p = this.pot = pick(STUMPS.filter((o) => o.d)); this.keyAt = V(k.x + .05, k.y + .016, k.z); for (const o of W.l) if (o !== l && o.st === 'lie' && [k, ...STUMPS.filter((s) => s.d)].some((s) => Math.hypot(o.p.x - s.x, o.p.z - s.z) < 1.2)) { o.g.removeFromParent(); o.st = 'none'; }
@@ -142,14 +142,14 @@ export class Trail {
     this.gone = true; this.g = 0; this.back = 0; this.met = 0; this.eye = 0; this.cp = 0; this.tun = null; this.hy = P.yaw; P.pos.set(FAR.x, height(FAR.x, FAR.z) + 1.3, FAR.z); this.land.snap = true; this.land.tick = 0; this.things.lit = false; game.taken = null;
     for (const h of this.heads) { h.isOpen = false; if (h.cast) { h.pose = { blink: 1, jaw: 0, look: false }; h.home.copy(h.far); h.base.copy(h.b0); h.q0.copy(h.r0); h.reset(); } }
   }
-  shadow(h, v) { for (const m of [h.skin, h.neck.material, h.vine.material]) m.color.setScalar(v); }
+  shadow(h, v) { h.skin.userData.sil.value = h.neck.material.userData.sil.value = v; }
   // 霧の草地。ふり返って、何もないことに気づいたころ、霧の中に顔の影がひとつ。目が合うと、にやりと笑う
   meadow(dt, t, P, game) {
     this.g += dt; this.flash = damp(this.flash, 0, 1.3, dt); const C2 = game.calm, turn = Math.abs(Math.atan2(Math.sin(P.yaw - this.hy), Math.cos(P.yaw - this.hy))); if (this.g > 1 && turn > 1.9) this.back += dt; let h = this.ghost;
     if (!h && (this.back > 1.1 || this.g > 14)) { // 視界のすぐ外に、もういる
       h = this.ghost = this.runner[0]; const s = Math.sin(P.yaw - this.hy) > 0 ? 1 : -1, half = Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect), a = P.yaw + s * (this.back ? half + .16 : .25), d = 9.5, x = P.pos.x - Math.sin(a) * d, z = P.pos.z - Math.cos(a) * d, y = height(x, z); h.home.set(x, y + 2.62, z); h.base.set(x + Math.sin(a) * -1.2, y - .6, z - Math.cos(a) * 1.2); h.yaw0 = Math.atan2(P.pos.x - x, P.pos.z - z); h.reset(); h.q0.setFromEuler(new THREE.Euler(.04, h.yaw0, .12, 'YXZ') /* ここだけは逆さにしない。逆さだと、笑った口がへの字に見える */); h.q.copy(h.q0); if (!this.back) h.pos.y = y - 2; this.g = Math.min(this.g, 14); }
     if (!h) return; const x = h.pos.x - P.pos.x, z = h.pos.z - P.pos.z, d = Math.hypot(x, z) || 1, see = (x * P.fwd.x + z * P.fwd.z) / d / (Math.hypot(P.fwd.x, P.fwd.z) || 1) > .86; if (see || this.met > .45) this.met += dt; else this.met = 0;
-    const k = this.met - (C2 ? .9 : .7); h.pose = { blink: this.met > .35 ? 0 : 1, look: true, wide: .5, jaw: k > 0 ? .20 : 0, smile: k > 0 ? 2.1 : 0 }; this.shadow(h, .04 + (this.low ? .5 : .8) * ease((k - .1) / 1.1)); // はじめは影だけ。笑うと、うっすら見えてくる
+    const k = this.met - (C2 ? .9 : .7); h.pose = { blink: this.met > .35 ? 0 : 1, look: true, wide: .5, jaw: k > 0 ? .20 : 0, smile: k > 0 ? 2.1 : 0 }; this.shadow(h, 1 - .78 * ease((k - .1) / 1.1)); // はじめは影だけ。笑うと、うっすら見えてくる
     h.roll = -1e9; this.grin = k > 0;
     if (k > (C2 ? 2.3 : 1.7)) game.escape(); // 笑いきったところで、ぷつりと暗くなる
   }
