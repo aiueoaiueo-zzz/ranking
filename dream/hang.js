@@ -65,7 +65,7 @@ export class Sleeper {
       this.pos.x = damp(this.pos.x, this.home.x + swing.x, 1.5, dt); this.pos.y = damp(this.pos.y, this.home.y, 1.5, dt); this.pos.z = damp(this.pos.z, this.home.z + swing.z, 1.5, dt); this.q.slerp(this.q0, 1 - Math.exp(-1.2 * dt));
       if (game.stare > 0 && !C && !this.guard && !this.pose && this.dist < 26) { if (!this.peek && !game.inView(this.pos)) { this.peek = true; this.w.blink = 0; } if (this.peek) this.stir = .5; /* 首は動かさない。目だけ */ } else this.peek = false;
       if (!game.rule && (this.next -= dt) < 0) { this.isOpen = !this.isOpen; this.next = this.isOpen ? 2.5 + Math.random() * 4.5 : 7 + Math.random() * 18; } this.stir = Math.max(0, this.stir - dt); const near = this.dist < RANGE; if (near && game.lit && (!game.rule || this.dist < 5)) this.stir = Math.max(this.stir, .6);
-      if (this.isOpen || this.stir > 0) { w.blink = this.stir > 0 ? .05 : game.rule ? .1 : .22; look = true; w.wide = this.stir > 0 ? .25 : 0; } bk = this.stir > 0 ? 7 : 3; if (this.peek) { w.blink = 0; w.wide = .5; }
+      if (this.isOpen || this.stir > 0) { w.blink = this.stir > 0 ? .05 : game.rule ? 0 : .22; look = true; w.wide = this.stir > 0 ? .25 : game.rule ? 1 : 0; } bk = this.stir > 0 ? 7 : 3; if (this.peek) { w.blink = 0; w.wide = .5; }
       if (this.pose) { Object.assign(w, this.pose); if (this.pose.look !== undefined) look = this.pose.look; delete w.look; }
       if (!game.taken && !this.guard && !this.pose && !game.safe) { if ((this.roll += dt) > 10) { this.roll -= 10; if (near && Math.random() < .01) game.provoke(this); } // 運
         this.heat = near && game.lit && this.pos.distanceTo(P.pos) < 5 ? this.heat + dt : 0; if (this.heat > 1.6) game.provoke(this); } // 火を近づけつづける
