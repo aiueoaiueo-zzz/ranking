@@ -8,6 +8,7 @@ import { snd } from './sound.js';
 // どこでも共通: 顔はときどき目を開ける。見られているあいだに動くと、襲われる
 const V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const { c: C, d: D, in: N, log: L } = SITE, FLOOR = .42, HALF = 1.9, IN = 1.5, GAP = .46; // 家の床の高さ、壁までの長さ、中で歩ける範囲、戸口の半分
+const FAR = { x: 0, z: 60 }; // 出口の先の、霧の草地
 const SAVE = [0, 1, 3, 4, 5, 6]; // ここを終えていれば、死んでもやり直さない
 export class Trail {
   constructor(scene, cam, land, heads, things, mouth, low) {
@@ -15,7 +16,8 @@ export class Trail {
     const cast = (o, yaw, tall, k) => { const h = new Sleeper(scene, heads.length, o.x, o.z, yaw, tall, k); h.cast = true; h.far = h.home.clone(); h.b0 = h.base.clone(); h.r0 = h.q0.clone(); heads.push(h); return h; }, out = (o) => Math.atan2(o.x - D.x, o.z - D.z);
     this.runner = SITE.run.map((o, i) => cast(o, out(o) + (i % 2 ? .5 : -.4), 3.5 + i % 3 * .4)); this.big = cast(SITE.big, out(SITE.big), 2.15, 1.6); this.plug = cast({ x: L.x - L.ux * .2, z: L.z - L.uz * .2 }, Math.atan2(-L.ux, -L.uz), 1.35, .95); this.runner.push(this.plug);
     block(this.big.home.x, this.big.home.z, 1.9); this.pb = block(this.plug.home.x, this.plug.home.z, 1.7); this.bar = [-1.1, 0, 1.1].map((k) => block(N.x + SITE.uz * k, N.z - SITE.ux * k, .75)); block(C.x, C.z - HALF - 1.7, 1.0); block(D.x, D.z, D.t);
-    things.endless = true; this.build(); { const l = [{ x: this.big.home.x + SITE.ux * 2, z: this.big.home.z + SITE.uz * 2 }]; for (let q = -2; q < L.l + 4; q += .8) l.push({ x: L.x + L.ux * q, z: L.z + L.uz * q }); for (let q = -2; q < 3; q += .8) l.push({ x: N.x + SITE.ux * q, z: N.z + SITE.uz * q }); land.bald(l, .8); const q = []; for (let x = -2; x <= 2; x++) for (let z = -2; z <= 3; z++) q.push({ x: C.x + x, z: C.z + z }); land.bald(q, 1); } this.reset();
+    for (const k of ['bush', 'list', 'trunk']) land[k] = land[k].filter((o) => Math.hypot(o.x - FAR.x, o.z - FAR.z) > 15); // 影の顔を、木でかくさない
+    things.endless = true; this.build(); { const l = [{ x: this.big.home.x + SITE.ux * 2, z: this.big.home.z + SITE.uz * 2 }]; for (let q = -2; q < L.l + 4; q += .8) l.push({ x: L.x + L.ux * q, z: L.z + L.uz * q }); for (let q = -2; q < 3; q += .8) l.push({ x: N.x + SITE.ux * q, z: N.z + SITE.uz * q }); land.bald(l, .8); const q = []; for (let x = -2; x <= 2; x++) for (let z = -2; z <= 3; z++) q.push({ x: C.x + x, z: C.z + z }); land.bald(q, 1); q.length = 0; for (let x = -9; x <= 9; x += 1.1) for (let z = -9; z <= 9; z += 1.1) if (Math.hypot(x, z) < 1.5 + 1.4 * Math.sin(x * 2 + z * 3) ** 2) q.push({ x: FAR.x + x, z: FAR.z + z }); land.bald(q, .7); } this.reset();
   }
   build() {
     const r = rng(515), T = new Tree(), land = this.land, low = this.low, P = (x, h, z) => V(x, height(x, z) + h, z), mesh = (g, m) => { const o = new THREE.Mesh(g, m); this.scene.add(o); return o; };
@@ -43,7 +45,7 @@ export class Trail {
       mk(1.62, land.ob); this.hole = mk(1.42, tri(A.oak, A.oak_n, .7, { vc: false, side: THREE.BackSide, bump: 1, dirt: .8 }), true); this.hole.material.color.set(0x5a4632);
       const b = new Build(); for (const s of [-1, 1]) for (let i = 0; i < 34; i++) { const w = i / 34 * 6.283, k = 1.4 + .24 * r(), l = .08 + r() * .3; b.add(new THREE.ConeGeometry(.07 + r() * .05, l * 2, 5).rotateX(s * Math.PI / 2), 0x4a3a28, new THREE.Matrix4().makeTranslation(Math.cos(w) * k, Math.sin(w) * k, s * (L.l / 2 + l * .5))); } const m = new THREE.Mesh(b.done(), tri(A.oak, A.oak_n, 1.2, { bump: .8 })); m.position.copy(this.hole.position); m.rotation.y = a; this.scene.add(m); }
     // 木の家
-    const b = new Build(), col = () => new THREE.Color(0x7d6d58).multiplyScalar(.55 + r() * .5), H = 2.35, h = this.house = new THREE.Group(); h.position.set(C.x, this.top, C.z); this.scene.add(h);
+    const b = new Build(), col = () => new THREE.Color(0xa59c8e).multiplyScalar(1.0 + r() * .6), H = 2.35, h = this.house = new THREE.Group(); h.position.set(C.x, this.top, C.z); this.scene.add(h);
     for (let i = 0; i < 11; i++) b.box(.335, .05, 3.96 + r() * .2, -1.75 + i * .35, -.03, (r() - .5) * .08, col(), 0, (r() - .5) * .012); for (const z of [-1.5, 0, 1.5]) b.box(4.1, .16, .14, 0, -.14, z, col());
     for (const s of [-1, 1]) for (const t of [-1, 1]) b.box(.17, H + FLOOR + .6, .17, s * HALF, (H - FLOOR - .6) / 2, t * HALF, col(), 0, r()); b.box(1.5, .16, .42, 0, -.20, HALF + .34, col()); b.box(1.5, .14, .36, 0, -.36, HALF + .72, col());
     const wall = (side, hole) => { const q = Math.round(H / .262); for (let j = 0; j < q; j++) { const y = .13 + j * .262, cut = hole && y > hole[1] && y < hole[2], seg = cut ? [[-HALF, -hole[0]], [hole[0], HALF]] : [[-HALF, HALF]]; for (const [u, v] of seg) { const l = v - u, m = (u + v) / 2, z = (r() - .5) * .025, a = (r() - .5) * .014, y2 = y + (r() - .5) * .02; if (side[1]) b.box(l, .25, .035, m, y2, side[1] * HALF + z, col(), 0, 0, a); else b.box(.035, .25, l, side[0] * HALF + z, y2, m, col(), a); } } };
@@ -57,14 +59,15 @@ export class Trail {
     { const q = new Build(), s = new THREE.Shape(); s.moveTo(-.014, 0); s.lineTo(.015, 0); s.lineTo(.016, .10); s.quadraticCurveTo(.013, .155, -.014, .18); s.closePath(); q.add(new THREE.ExtrudeGeometry(s, { depth: .0022, bevelEnabled: true, bevelSize: .0012, bevelThickness: .0012, bevelSegments: 1 }).translate(0, 0, -.0011), 0xc9ccd0); q.box(.040, .008, .012, 0, -.003, 0, 0x6d6a63); q.add(new THREE.CylinderGeometry(.0115, .0135, .105, 14).scale(1, 1, .7).translate(0, -.058, 0), 0x4a2f1b); for (const y of [-.03, -.085]) q.add(new THREE.CylinderGeometry(.003, .003, .021, 10).rotateX(Math.PI / 2).translate(0, y, 0), 0xb0a070); this.knife = gear(q); this.knife.material.emissive.set(0x707880); this.knife.material.metalness = .55; this.scene.add(this.knife); }
   }
   get on() { return this.n < 9; }
-  get inside() { return !!this.P && (inD(this.P.pos.x, this.P.pos.z, .6) || this.tun != null); }
+  get inside() { return !!this.P && (this.gone || inD(this.P.pos.x, this.P.pos.z, .6) || this.tun != null); }
+  get quiet() { return this.gone; }
   // やり直す場所
   get start() { const c = this.cp; return c < 2 ? null : c === 3 ? V(.6, 0, C.z + 4.8) : c === 6 ? V(SITE.big.x + (SITE.big.x - D.x) * .6, 0, SITE.big.z + (SITE.big.z - D.z) * .6) : V(D.x + SITE.ux * 12.6, 0, D.z + SITE.uz * 12.6); }
   get yaw() { const s = this.start, o = this.cp === 3 ? { x: 12, z: -114 } : this.cp === 6 ? SITE.big : D; return Math.atan2(s.x - o.x, s.z - o.z); }
   // 死んだときと、始めるとき
   reset() {
     const c = this.n = this.cp, W = this.things; for (const h of this.heads) { h.isOpen = false; if (h.cast) { h.pose = null; h.home.copy(h.far); h.base.copy(h.b0); h.q0.copy(h.r0); h.reset(); } }
-    this.big.pose = { blink: 1, jaw: 1.2, look: false }; this.plug.pose = { blink: 1, jaw: 0, look: false }; for (const k of this.cord) k.s = c >= 4 ? 1 : 0; for (const b of this.bar) b.off = c >= 4; this.pb.off = c >= 6; this.open = c >= 3 ? 1 : 0; this.up = false; this.tun = null; this.run = 0; this.slash = 0; this.shake = 0; this.seenT = this.act = 0; this.eye = 0; this.next = 9; this.look = null; this.lean.set(0, 0, 0); this.dark = 0; this.snore = 0; this.t = 0; this.dawn = 0; this.night = this.dusk(); this.mouth.day = false; this.retch = c === 6 ? 2.4 : 0;
+    this.big.pose = { blink: 1, jaw: 1.2, look: false }; this.plug.pose = { blink: 1, jaw: 0, look: false }; for (const k of this.cord) k.s = c >= 4 ? 1 : 0; for (const b of this.bar) b.off = c >= 4; this.pb.off = c >= 6; this.open = c >= 3 ? 1 : 0; this.up = false; this.tun = null; this.run = 0; this.slash = 0; this.shake = 0; this.seenT = this.act = 0; this.eye = 0; this.next = 9; this.look = null; this.lean.set(0, 0, 0); this.dark = 0; this.snore = 0; this.t = 0; this.gone = false; this.flash = 0; if (this.ghost) this.shadow(this.ghost, 1); this.ghost = null; this.mouth.day = false; this.retch = c === 6 ? 2.4 : 0;
     for (const o of W.l) if (o.kind === 'lighter') { o.g.removeFromParent(); o.st = 'none'; } W.lit = false; W.lighter = null; const l = this.light = W.l.find((o) => o.kind === 'lighter'), pick = (a) => a[Math.random() * a.length | 0];
     // 鍵は、毎回ちがう切り株の上。ライターは、大木のまわりの切り株のどれか
     const k = this.spot = pick(STUMPS.filter((o) => !o.d && Math.hypot(o.x - SITE.start.x, o.z - SITE.start.z) > 15)), p = this.pot = pick(STUMPS.filter((o) => o.d)); this.keyAt = V(k.x + .05, k.y + .016, k.z); for (const o of W.l) if (o !== l && o.st === 'lie' && [k, ...STUMPS.filter((s) => s.d)].some((s) => Math.hypot(o.p.x - s.x, o.p.z - s.z) < 1.2)) { o.g.removeFromParent(); o.st = 'none'; }
@@ -73,7 +76,6 @@ export class Trail {
   // 口の中であぶると、吐き出される。そこから、顔たちに追われる
   spit() { if (this.cp < 5) { this.reset(); return; } this.cp = 6; this.reset(); }
   step(k) { if (this.n >= k) return; this.n = k; if (SAVE.includes(k)) this.cp = Math.max(this.cp, k); }
-  dusk() { return this.dawn ? -1 : (this.low ? .88 : 1) * (this.n < 3 ? .86 + .06 * Math.min(1, this.t / 90) : this.n < 6 ? .94 : 1); } // スマホの画面では暗くしずむので、少しだけ明るく
   sway(v) { for (const h of this.heads) { h.wv.x += (Math.random() - .5) * v; h.wv.z += (Math.random() < .5 ? 1 : -1) * v * (.6 + Math.random() * .6); } }
   // いま、視線の先にあるもの
   aim(R) {
@@ -95,7 +97,7 @@ export class Trail {
   }
   get slow() { return this.tun != null ? .7 : 1; }
   get busy() { return false; }
-  get safe() { return this.up || this.tun != null; }
+  get safe() { return this.gone || this.up || this.tun != null; }
   // その顔から、自分が見えているか。顔は首を回さないので、うしろや幹のかげは見えない
   sees(h, P, far = 13) { const x = P.pos.x - h.pos.x, z = P.pos.z - h.pos.z, d = Math.hypot(x, z); if (d > far || h.guard || h.away || h.pose || h.state !== 'still') return false; if (d > 1.5 && (x * Math.sin(h.yaw0) + z * Math.cos(h.yaw0)) / d < .15) return false; for (let t = 1.2; t < d - .6; t += .35) if (solidAt(h.pos.x + x / d * t, h.pos.z + z / d * t, 1.5)) return false; return true; }
   // ときどき、どれか1つの顔が目を開ける。見られているあいだに動くと、その顔が来る
@@ -108,13 +110,14 @@ export class Trail {
   update(dt, t, P, game, press) {
     this.P = P; this.t += dt; const W = this.things, idle = !game.taken; let hold = null; this.tapped = Math.max(0, (this.tapped || 0) - dt); if (press) { this.cam.updateMatrixWorld(); this.ray.setFromCamera(press, this.cam); hold = this.aim(this.ray.ray); } hold ||= this.tapped > 0 ? this.tap : null; if (!idle) hold = null; this.holding = !!press && hold === 'root';
     if (W.lighter && this.n === 4) this.step(5);
-    this.night = damp(this.night, this.dusk(), .5, dt); this.land.night = this.night; W.gk = 1 + 1.6 * Math.max(0, this.night); W.glow.distance = 7 + 5 * Math.max(0, this.night); { const m = this.light.g.children[0].material, k = Math.max(0, this.night); m.emissive.setHex(0xb3161a); m.emissiveIntensity = (W.lighter ? .22 : .45) * k; } // 手の物は、暗くても見える
+    { const m = this.light.g.children[0].material; m.emissive.setHex(0xb3161a); m.emissiveIntensity = W.lighter ? .12 : .2; }
+    if (this.gone) { this.meadow(dt, t, P, game); this.show(dt, t); return; }
     if (this.on) this.watch(dt, P, game); else this.eye = 0;
     if (this.n >= 2 && this.open < 1) { const w = this.open; this.open = Math.min(1, this.open + dt / 1.5); if (!w) snd.creak(0, .35); } this.shake = Math.max(0, this.shake - dt); this.drop = Math.min(1, (this.drop ?? 1) + dt / .5);
     // 根を切る。切るには、ナイフがいる
     if (this.slash > 0) { const w = this.slash; this.slash -= dt; if (w > .24 && this.slash <= .24) { const k = this.cord.find((c) => !c.s); if (k) { k.s = .001; snd.rip(.35); snd.thud((Math.random() - .5) * .4, .25, false); this.shake = .3; } if (!this.cord.some((c) => !c.s)) { for (const b of this.bar) b.off = true; this.step(4); } } } else if (hold === 'root' && this.n < 4) { if (this.n === 3) this.slash = .5; else if (this.shake <= 0) { this.shake = .6; snd.creak(0, .25); } }
     for (const k of this.cord) if (k.s && k.s < 1) k.s = Math.min(1, k.s + dt / .7);
-    this.root(dt, t, P, game, hold); this.show(dt, t); if (this.tun != null && this.tun > L.l + .2) { game.escape(); }
+    this.root(dt, t, P, game, hold); this.show(dt, t); this.flash = this.n === 6 && this.tun != null ? 1.9 * ease((this.tun - L.l + 2.6) / 2.6) : damp(this.flash, 0, 3, dt); if (this.tun != null && this.tun > L.l + .1) this.leave(P, game); // 出口の光が、だんだん目の前をおおう
   }
   // 大きな顔の口、そして追いかけっこ
   root(dt, t, P, game, hold) {
@@ -134,17 +137,30 @@ export class Trail {
   }
   // 口の正面から、顔に向かって進んでいるか
   facing(b, P) { const x = P.pos.x - b.home.x, z = P.pos.z - b.home.z, d = Math.hypot(x, z) || 1, f = Math.hypot(P.fwd.x, P.fwd.z) || 1; return (x * Math.sin(b.yaw0) + z * Math.cos(b.yaw0)) / d > .7 && -(x * P.fwd.x + z * P.fwd.z) / d / f > .75; }
-  // 倒木をぬけた。外は、もう朝
-  wake(P) { this.dawn = 1; this.eye = 0; this.cp = 0; const k = L.l + 1.6; P.pos.set(L.x + L.ux * k, 0, L.z + L.uz * k); P.pos.y = height(P.pos.x, P.pos.z) + 1.25; P.yaw = Math.atan2(-L.ux, -L.uz); P.pitch = .02; this.P = P; this.lean.set(0, 0, 0); this.night = this.land.night = -1; this.things.lit = false; for (const h of this.heads) { h.isOpen = false; if (h.cast && h !== this.big) { h.pose = { blink: 1, jaw: 0, look: false }; h.home.copy(h.far); h.base.copy(h.b0); h.q0.copy(h.r0); h.reset(); } } }
-  morning(dt, t, P, game, u) { const k = ease(u / 1.5) * 1.1 * dt; P.pos.x += L.ux * k; P.pos.z += L.uz * k; P.bob += k; P.pos.y = damp(P.pos.y, height(P.pos.x, P.pos.z) + 1.6, 1.4, dt); P.pitch = damp(P.pitch, u > 3 ? .24 : .08, .7, dt); this.show(dt, t); assign(this.heads); for (const h of this.heads) { h.roll = -1e9; h.update(dt, t, P, game); } }
+  // 倒木をぬけると、まったく別の場所。向きも足どりもそのままなので、つながって見える。ふり返っても、倒木も森もない
+  leave(P, game) {
+    this.gone = true; this.g = 0; this.back = 0; this.met = 0; this.eye = 0; this.cp = 0; this.tun = null; this.hy = P.yaw; P.pos.set(FAR.x, height(FAR.x, FAR.z) + 1.3, FAR.z); this.land.snap = true; this.land.tick = 0; this.things.lit = false; game.taken = null;
+    for (const h of this.heads) { h.isOpen = false; if (h.cast) { h.pose = { blink: 1, jaw: 0, look: false }; h.home.copy(h.far); h.base.copy(h.b0); h.q0.copy(h.r0); h.reset(); } }
+  }
+  shadow(h, v) { for (const m of [h.skin, h.neck.material, h.vine.material]) m.color.setScalar(v); }
+  // 霧の草地。ふり返って、何もないことに気づいたころ、霧の中に顔の影がひとつ。目が合うと、にやりと笑う
+  meadow(dt, t, P, game) {
+    this.g += dt; this.flash = damp(this.flash, 0, 1.3, dt); const C2 = game.calm, turn = Math.abs(Math.atan2(Math.sin(P.yaw - this.hy), Math.cos(P.yaw - this.hy))); if (this.g > 1 && turn > 1.9) this.back += dt; let h = this.ghost;
+    if (!h && (this.back > 1.1 || this.g > 14)) { // 視界のすぐ外に、もういる
+      h = this.ghost = this.runner[0]; const s = Math.sin(P.yaw - this.hy) > 0 ? 1 : -1, half = Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect), a = P.yaw + s * (this.back ? half + .16 : .25), d = 9.5, x = P.pos.x - Math.sin(a) * d, z = P.pos.z - Math.cos(a) * d, y = height(x, z); h.home.set(x, y + 2.62, z); h.base.set(x + Math.sin(a) * -1.2, y - .6, z - Math.cos(a) * 1.2); h.yaw0 = Math.atan2(P.pos.x - x, P.pos.z - z); h.reset(); h.q0.setFromEuler(new THREE.Euler(.04, h.yaw0, .12, 'YXZ') /* ここだけは逆さにしない。逆さだと、笑った口がへの字に見える */); h.q.copy(h.q0); if (!this.back) h.pos.y = y - 2; this.g = Math.min(this.g, 14); }
+    if (!h) return; const x = h.pos.x - P.pos.x, z = h.pos.z - P.pos.z, d = Math.hypot(x, z) || 1, see = (x * P.fwd.x + z * P.fwd.z) / d / (Math.hypot(P.fwd.x, P.fwd.z) || 1) > .86; if (see || this.met > .45) this.met += dt; else this.met = 0;
+    const k = this.met - (C2 ? .9 : .7); h.pose = { blink: this.met > .35 ? 0 : 1, look: true, wide: .5, jaw: k > 0 ? .20 : 0, smile: k > 0 ? 2.1 : 0 }; this.shadow(h, .04 + (this.low ? .5 : .8) * ease((k - .1) / 1.1)); // はじめは影だけ。笑うと、うっすら見えてくる
+    h.roll = -1e9; this.grin = k > 0;
+    if (k > (C2 ? 2.3 : 1.7)) game.escape(); // 笑いきったところで、ぷつりと暗くなる
+  }
   // 形を、いまの状態に合わせる
   show(dt, t) {
-    const W = this.things, cam = this.cam, asp = Math.min(.21, .17 * cam.aspect + .02), bob = this.P ? Math.sin(this.P.bob * 3.7) * .004 : 0, sk = this.shake > 0 ? Math.sin(t * 47) * this.shake : 0, k = Math.max(0, this.night), K = this.key, F = this.knife, put = (o, hand, f) => { const p = hand ? cam : this.scene; if (o.parent !== p) p.add(o); f(o); };
+    const W = this.things, cam = this.cam, asp = Math.min(.21, .17 * cam.aspect + .02), bob = this.P ? Math.sin(this.P.bob * 3.7) * .004 : 0, sk = this.shake > 0 ? Math.sin(t * 47) * this.shake : 0, K = this.key, F = this.knife, put = (o, hand, f) => { const p = hand ? cam : this.scene; if (o.parent !== p) p.add(o); f(o); };
     this.door.rotation.y = 1.8 * ease(this.open) + .018 * (this.n < 2 ? sk : 0); { const d = this.n >= 2 ? ease(this.drop) : 0; this.lock.position.set(.43 + .1 * d, 1.0 - (1.0 + FLOOR - .05) * d * d, HALF + .05 + .3 * d); this.lock.rotation.set(-1.4 * d, 0, (this.n < 2 ? .25 * sk : 0) + 1.2 * d); this.lock.visible = this.cp < 3; }
-    K.visible = this.n < 2; K.material.emissiveIntensity = (this.n ? .25 : .55) * (.4 + k); if (this.n < 1) put(K, false, (o) => { o.scale.setScalar(1.7); o.position.copy(this.keyAt); o.rotation.set(-Math.PI / 2, 0, this.spot.x * 7); }); else put(K, true, (o) => { o.visible = o.visible && !W.held; o.scale.setScalar(1.05); o.position.set(asp, -.19 - bob, -.44); o.rotation.set(.15, -.5, .12); });
-    F.visible = this.n < 4 || !W.held; F.material.emissiveIntensity = (this.n < 3 ? .30 : .16) * (.4 + k); if (this.n < 3) put(F, false, (o) => { o.scale.setScalar(1.45); o.position.set(C.x + .06, this.top + .735, C.z - 1.32); o.rotation.set(-Math.PI / 2, 0, 1.1); }); else put(F, true, (o) => { const s = this.slash > 0 ? 1 - this.slash / .5 : 0, e = Math.sin(s * 3.1416); o.visible = !W.held && this.n < 6; o.scale.setScalar(1); o.position.set(asp - .24 * e * s, -.17 - bob + .10 * e * (1 - s), -.42 - .10 * e); o.rotation.set(-.35 - .7 * e, -.45, -.18 + 1.5 * e * (s > .4 ? 1 : -.4)); });
+    K.visible = this.n < 2; K.material.emissiveIntensity = this.n ? .12 : .25; if (this.n < 1) put(K, false, (o) => { o.scale.setScalar(1.7); o.position.copy(this.keyAt); o.rotation.set(-Math.PI / 2, 0, this.spot.x * 7); }); else put(K, true, (o) => { o.visible = o.visible && !W.held; o.scale.setScalar(1.05); o.position.set(asp, -.19 - bob, -.44); o.rotation.set(.15, -.5, .12); });
+    F.visible = this.n < 4 || !W.held; F.material.emissiveIntensity = this.n < 3 ? .14 : .08; if (this.n < 3) put(F, false, (o) => { o.scale.setScalar(1.45); o.position.set(C.x + .06, this.top + .735, C.z - 1.32); o.rotation.set(-Math.PI / 2, 0, 1.1); }); else put(F, true, (o) => { const s = this.slash > 0 ? 1 - this.slash / .5 : 0, e = Math.sin(s * 3.1416); o.visible = !W.held && this.n < 6; o.scale.setScalar(1); o.position.set(asp - .24 * e * s, -.17 - bob + .10 * e * (1 - s), -.42 - .10 * e); o.rotation.set(-.35 - .7 * e, -.45, -.18 + 1.5 * e * (s > .4 ? 1 : -.4)); });
     this.cord.forEach((c, i) => { const e = ease(c.s); c.g.visible = c.s < 1; c.g.rotation.set(c.d * 1.35 * e * SITE.ux, 0, c.d * 1.35 * e * SITE.uz); c.g.position.y = height(c.g.position.x, c.g.position.z) - .5 * e; c.g.rotation.y = .03 * (this.n < 4 ? sk : 0) * (i % 2 ? 1 : -1); });
-    const l = this.mouth.fl, p = this.P?.pos; if (!p || this.mouth.g.visible) return; if (this.n < 4 && Math.hypot(p.x - C.x, p.z - C.z) < 9) { l.color.set(0x9fb4d8); l.position.set(C.x + .5, this.top + 1.9, C.z - .7); l.intensity = 2.6; } else if (this.n >= 6) { l.color.set(0xffe6c0); l.position.set(L.x + L.ux * (L.l - .6), height(L.x + L.ux * L.l, L.z + L.uz * L.l) + 1.2, L.z + L.uz * (L.l - .6)); l.intensity = 9; } else l.intensity = 0; // 家の窓からの月あかり。追われるときは、空洞のむこうの朝
+    const l = this.mouth.fl, p = this.P?.pos; if (!p || this.mouth.g.visible) return; if (this.n < 4 && Math.hypot(p.x - C.x, p.z - C.z) < 9) { l.color.set(0xd8e0e4); l.position.set(C.x + .5, this.top + 1.9, C.z - .7); l.intensity = 2.6; } else if (this.n >= 6) { l.color.set(0xffe6c0); l.position.set(L.x + L.ux * (L.l - .6), height(L.x + L.ux * L.l, L.z + L.uz * L.l) + 1.2, L.z + L.uz * (L.l - .6)); l.intensity = 9; } else l.intensity = 0; // 家の窓からの明かり。追われるときは、空洞のむこうの光
     this.dark = damp(this.dark, 0, 4, dt);
   }
 }
